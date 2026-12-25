@@ -1,4 +1,4 @@
-// npm test: corre cada suite en un proceso aparte (todas usan una base falsa en memoria y datos ficticios).
+// npm test: runs each suite in its own process (all use a fake in-memory database and fictional data).
 const { readdirSync } = require('fs'), { spawnSync } = require('child_process'), path = require('path');
 const dir = path.join(__dirname, '..', 'test');
 let failed = 0;

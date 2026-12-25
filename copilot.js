@@ -1,4 +1,4 @@
-// Copiloto: chat flotante que usa tu propia IA (Anthropic u OpenAI) con las herramientas del CRM.
+// Copilot: floating chat that uses your own AI (Anthropic or OpenAI) with the CRM tools.
 (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').split('\n').map(l => /^\s*[-•*] /.test(l) ? `<div class="cp-li">${l.replace(/^\s*[-•*] /, '')}</div>` : l ? `<p>${l}</p>` : '').join('');

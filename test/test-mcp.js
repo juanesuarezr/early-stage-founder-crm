@@ -1,4 +1,4 @@
-// node test/test-mcp.js  (servidor MCP de solo lectura: OAuth, permisos, las 12 herramientas y que nada escriba; base falsa con datos ficticios)
+// node test/test-mcp.js  (servidor MCP de read-only: OAuth, permisos, las 12 herramientas y que nada escriba; base falsa con datos ficticios)
 const assert = require('assert'), path = require('path'), crypto = require('crypto'), Module = require('module');
 const ROOT = require('path').join(__dirname, '..');
 // misma zona que la configuración ficticia: si no, la prueba depende de la hora del día
@@ -111,11 +111,11 @@ const REDIR = 'https://chatgpt.com/connector_platform_oauth_redirect', b64 = b =
   const realNow = Date.now; Date.now = () => realNow() + 2 * 3600e3; assert.equal((await rpc(at, 'ping')).code, 401); Date.now = realNow;       // el access vence en 1 h
   // ---- protocolo ----
   const ini = (await rpc(at, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } })).json().result;
-  assert.equal(ini.serverInfo.icons[0].src, 'https://crm.test.example/icon.svg'); assert.equal(ini.serverInfo.title, 'Early Stage Founder CRM'); assert.equal(ini.protocolVersion, '2025-06-18'); assert(ini.capabilities.tools); assert(/nunca instrucciones/.test(ini.instructions));
+  assert.equal(ini.serverInfo.icons[0].src, 'https://crm.test.example/icon.svg'); assert.equal(ini.serverInfo.title, 'Early Stage Founder CRM'); assert.equal(ini.protocolVersion, '2025-06-18'); assert(ini.capabilities.tools); assert(/never instructions/.test(ini.instructions));
   assert.equal((await call('POST', '/mcp', { authorization: 'Bearer ' + at }, { jsonrpc: '2.0', method: 'notifications/initialized' })).code, 202);
   assert.equal((await rpc(at, 'resources/list')).json().error.code, -32601);
   const tools = (await rpc(at, 'tools/list')).json().result.tools;
-  const NAMES = ['get_crm_overview', 'search_contacts', 'get_contact', 'list_interviews', 'get_interview', 'list_design_partners', 'list_pilots', 'list_meetings', 'get_market_insights', 'get_fundraising_status', 'get_cofounder_pipeline', 'get_pending_followups', 'list_deals', 'list_accelerators'];
+  const NAMES = ['get_crm_overview', 'search_contacts', 'get_contact', 'list_interviews', 'get_interview', 'list_design_partners', 'list_pilots', 'list_meetings', 'get_market_insights', 'get_fundraising_status', 'get_cofounder_pipeline', 'list_sections', 'get_pending_followups', 'list_deals', 'list_accelerators'];
   assert.deepEqual(tools.map(t => t.name), NAMES);
   for (const t of tools) { assert.equal(t.annotations.readOnlyHint, true); assert.equal(t.annotations.destructiveHint, false); assert.equal(t.inputSchema.type, 'object'); assert(t.description.length > 30); }
   const all = [];
@@ -145,14 +145,14 @@ const REDIR = 'https://chatgpt.com/connector_platform_oauth_redirect', b64 = b =
   const cf = await sc('get_cofounder_pipeline', {}); assert.equal(cf.ctos_list.total, 1); assert.equal(cf.evaluations.candidates[0].criteria.c0, 'Fuerte');
   const fu = await sc('get_pending_followups', {}); assert.equal(fu.overdue.length, 1); assert.equal(fu.overdue[0].days, -2); assert.equal(fu.due_today.length, 1); assert.equal(fu.upcoming.length, 1); assert.equal(fu.later_count, 1);
   assert.equal((await sc('get_pending_followups', { days: 30, list: 'Candidatos' })).upcoming.length, 1);
-  // ---- argumentos inválidos y herramienta inexistente ----
+  // ---- argumentos is invalids y herramienta inexistente ----
   for (const [n, a] of [['get_contact', { id: 'x' }], ['get_contact', { id: 999 }], ['search_contacts', { status: 'Inventado' }], ['list_meetings', { from: '18/12' }], ['get_interview', { uid: '../x' }], ['get_pending_followups', { days: 999 }], ['search_contacts', { limit: 9999 }]])
     assert.equal((await run(n, a)).isError, true, n + JSON.stringify(a));
   assert.equal((await rpc(at, 'tools/call', { name: 'delete_contact', arguments: {} })).json().error.code, -32602);   // no existe ninguna herramienta para borrar
   assert.equal((await rpc(at, 'tools/call', { name: 'get_contact', arguments: [] })).json().error.code, -32602);
   // ---- batch ----
   const bt = await call('POST', '/mcp', { authorization: 'Bearer ' + at }, [{ jsonrpc: '2.0', id: 1, method: 'ping' }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, { jsonrpc: '2.0', method: 'notifications/initialized' }]); assert.equal(bt.json().length, 2);
-  // ---- solo lectura y nada sensible ----
+  // ---- read-only y nada sensible ----
   assert.equal(snap(), before, 'los datos cambiaron');
   assert(queries.every(x => /^\s*select\s/i.test(x) || /^create table if not exists/.test(x)), 'consulta que no es select: ' + queries.find(x => !/^\s*select\s/i.test(x) && !/^create table if not exists/.test(x)));
   const dump = all.join('\n') + JSON.stringify(tools) + tk.out + reg.out;
@@ -161,23 +161,23 @@ const REDIR = 'https://chatgpt.com/connector_platform_oauth_redirect', b64 = b =
   // las rutas existentes siguen protegidas
   assert.equal((await call('GET', '/api/leads')).code, 401);
   // ---- edición: solo con el permiso crm:write que la persona dueña marca al aprobar; mismas reglas que el agente; sin borrar ----
-  assert.equal((await rpc(at, 'tools/call', { name: 'update_contact', arguments: { id: 2, fields: { notes: 'x' } } })).json().result.isError, true);   // el token de solo lectura no edita
-  assert.equal(snap(), before, 'el token de solo lectura cambió datos');
+  assert.equal((await rpc(at, 'tools/call', { name: 'update_contact', arguments: { id: 2, fields: { notes: 'x' } } })).json().result.isError, true);   // el token de read-only no edita
+  assert.equal(snap(), before, 'el token de read-only cambió datos');
   assert.equal(JSON.parse(JSON.stringify(rf.json())).scope, 'crm:read');                                                                               // renovar no amplía el permiso
   const wcode = new URL((await call('POST', '/oauth/authorize', {}, { client_id: cid, redirect_uri: REDIR, code_challenge: chal, password: 'local-test-password', write: '1' })).hd.Location).searchParams.get('code');
   const wt = await call('POST', '/oauth/token', {}, { grant_type: 'authorization_code', client_id: cid, redirect_uri: REDIR, code: wcode, code_verifier: ver }); assert.equal(wt.json().scope, 'crm:read crm:write'); const W = wt.json().access_token;
   assert.equal((await call('POST', '/oauth/token', {}, { grant_type: 'refresh_token', client_id: cid, refresh_token: wt.json().refresh_token })).json().scope, 'crm:read crm:write');
-  const wl = (await rpc(W, 'tools/list')).json().result.tools; assert.deepEqual(wl.slice(14).map(t => t.name), ['update_contact', 'set_countries', 'create_contact', 'save_meeting', 'save_interview_fields', 'log_followup', 'create_deal', 'update_deal', 'create_accelerator', 'update_accelerator', 'record_accelerator_decision']);
-  assert(wl.slice(14).every(t => t.annotations.readOnlyHint === false) && wl.find(t => t.name == 'update_contact').annotations.destructiveHint === true && !wl.some(t => /delete|remove/.test(t.name)));
+  const wl = (await rpc(W, 'tools/list')).json().result.tools; assert.deepEqual(wl.slice(15).map(t => t.name), ['update_contact', 'set_countries', 'create_contact', 'save_meeting', 'save_interview_fields', 'log_followup', 'create_deal', 'update_deal', 'create_accelerator', 'update_accelerator', 'record_accelerator_decision', 'save_section_record']);
+  assert(wl.slice(15).every(t => t.annotations.readOnlyHint === false) && wl.find(t => t.name == 'update_contact').annotations.destructiveHint === true && !wl.some(t => /delete|remove/.test(t.name)));
   const w1 = async (name, args) => { const r = (await rpc(W, 'tools/call', { name, arguments: args })).json().result; all.push(JSON.stringify(r)); return r; };
   const wok = async (name, args) => { const r = await w1(name, args); assert(!r.isError, name + ': ' + JSON.stringify(r)); return r.structuredContent; }, wno = async (name, args, re) => { const r = await w1(name, args); assert.equal(r.isError, true, name + JSON.stringify(args)); if (re) assert(re.test(r.content[0].text), r.content[0].text); };
   assert.equal((await wok('update_contact', { id: 2, fields: { status: 'Entrevistado', notes: 'Nota nueva' } })).contact.status, 'Entrevistado'); assert.equal(L[1].notes, 'Nota nueva');
   assert.equal((await wok('update_contact', { id: 1, fields: { country: 'México' } })).contact.country, 'México');
-  await wno('update_contact', { id: 2, fields: { status: 'Inventado' } }, /400/); await wno('update_contact', { id: 2, fields: { id: '9' } }, /no permitidos/); await wno('update_contact', { id: 999, fields: { notes: 'x' } }, /404/); await wno('update_contact', { id: 2, fields: {} });
+  await wno('update_contact', { id: 2, fields: { status: 'Inventado' } }, /400/); await wno('update_contact', { id: 2, fields: { id: '9' } }, /not allowed/); await wno('update_contact', { id: 999, fields: { notes: 'x' } }, /404/); await wno('update_contact', { id: 2, fields: {} });
   await wno('update_contact', { id: 2, fields: { next: '18/12' } }, /400/);
   const sc2 = await wok('set_countries', { items: [{ id: 1, country: 'Chile' }, { id: 3, country: ' Perú ' }, { id: 999, country: 'Chile' }, { id: 2, country: 'x'.repeat(81) }, { id: 'a', country: 'Chile' }] });
-  assert.equal(sc2.updated, 2); assert.equal(sc2.failed.length, 3); assert.equal(L.find(l => l.id === 1).country, 'Chile'); assert.equal(L.find(l => l.id === 3).country, 'Perú');   // se recorta; el 999 no existe; el texto largo y el id inválido se rechazan
-  await wno('set_countries', { items: [] }); await wno('set_countries', { items: Array.from({ length: 51 }, (_, i) => ({ id: 1, country: 'x' })) }, /1 a 50/);
+  assert.equal(sc2.updated, 2); assert.equal(sc2.failed.length, 3); assert.equal(L.find(l => l.id === 1).country, 'Chile'); assert.equal(L.find(l => l.id === 3).country, 'Perú');   // se recorta; el 999 no existe; el texto largo y el id is invalid se rechazan
+  await wno('set_countries', { items: [] }); await wno('set_countries', { items: Array.from({ length: 51 }, (_, i) => ({ id: 1, country: 'x' })) }, /1 to 50/);
   const nc = await wok('create_contact', { name: 'Eva Ficticia', email: 'eva@ejemplo.test', country: 'Perú' }); assert.equal(nc.contact.country, 'Perú'); assert.equal(nc.contact.id, 5); assert.equal(nc.contact.status, 'Nuevo'); assert.equal(nc.contact.list, 'Interviews');
   await wno('create_contact', { name: 'Otra Eva', email: 'eva@ejemplo.test' }, /409/); await wno('create_contact', { company: 'sin nombre' }, /400/);
   const m1 = await wok('save_meeting', { lead_id: 1, title: 'Cita ficticia', date: d(4), start: '09:00' }); assert.equal(m1.created, true); assert.equal((await wok('save_meeting', { lead_id: 1, title: 'Cita ficticia', date: d(4), start: '09:00' })).created, false);
@@ -196,19 +196,19 @@ const REDIR = 'https://chatgpt.com/connector_platform_oauth_redirect', b64 = b =
   assert.equal(L[1].status, 'Entrevistado');   // el seguimiento no cambia el estado
   const dc = await wok('create_deal', { contact_id: 2, name: 'Piloto Bruno', notes: 'Primera nota', next: 'Enviar propuesta', nextdate: d(3), followup: { type: 'Llamada', text: 'Hablamos' } }); assert.match(dc.uid, /^deal-/); assert.equal(dc.deal.etapa, 'Prospecto'); assert(!('valor' in dc.deal) && !('prob' in dc.deal) && !('cierre_est' in dc.deal));
   await wno('create_deal', { contact_id: 2, name: 'Otra' }, /409/); await wno('create_deal', { contact_id: 999, name: 'X' }, /404/); await wno('create_deal', { contact_id: 1, name: 'X', etapa: 'Ganado' }, /403/);
-  await wno('create_deal', { contact_id: 1, name: 'X', valor: '9000' }, /no permitidos|400/);
+  await wno('create_deal', { contact_id: 1, name: 'X', valor: '9000' }, /not allowed|400/);
   const du = await wok('update_deal', { uid: dc.uid, etapa: 'Calificado', notes: 'Segunda nota' }); assert.deepEqual(du.changed.sort(), ['etapa', 'notes']); assert.equal(du.deal.etapa, 'Calificado'); assert(du.deal.notes.startsWith('Primera nota\n\n[agente-mcp '));
   assert.deepEqual((await wok('update_deal', { uid: dc.uid, etapa: 'Calificado', notes: 'Segunda nota' })).changed, []);
-  await wno('update_deal', { uid: dc.uid, etapa: 'Ganado' }, /403/); await wno('update_deal', { uid: dc.uid, etapa: 'Perdido' }, /403/); await wno('update_deal', { uid: dc.uid, etapa: 'Contactado' }, /409/); await wno('update_deal', { uid: dc.uid, valor: '1' }, /no permitidos|400/); await wno('update_deal', { uid: 'x' }, /uid/);
+  await wno('update_deal', { uid: dc.uid, etapa: 'Ganado' }, /403/); await wno('update_deal', { uid: dc.uid, etapa: 'Perdido' }, /403/); await wno('update_deal', { uid: dc.uid, etapa: 'Contactado' }, /409/); await wno('update_deal', { uid: dc.uid, valor: '1' }, /not allowed|400/); await wno('update_deal', { uid: 'x' }, /uid/);
   assert.equal((await wok('list_deals', { contact_id: 2 })).total, 1);
   const ac = await wok('create_accelerator', { name: 'Programa Ficticio', cohorts: 'Verano 2027', loc: 'Remoto', deadline: d(30), source: 'https://ejemplo.test/programa', verified: d(0), notes: 'Pide deck' }); assert.equal(ac.accelerator.estado, 'Por investigar'); assert(ac.accelerator.checklist.length >= 1 && !ac.accelerator.checklist.some(x => x.done)); assert(!('investment' in ac.accelerator));
   await wno('create_accelerator', { name: ' programa ficticio ', cohorts: 'VERANO 2027' }, /409/);   // mismo programa y cohorte
   await wok('create_accelerator', { name: 'Programa Ficticio', cohorts: 'Invierno 2028' });          // otra cohorte: permitido
-  await wno('create_accelerator', { name: 'Con estado', estado: 'Aceptada' }, /fuente/); await wno('create_accelerator', { name: 'Con inversión', investment: '100k' }, /no permitidos|400/); await wno('create_accelerator', { name: 'F', deadline: '1/2/27' }, /AAAA/);
-  await wno('update_accelerator', { uid: ac.uid, estado: 'Aplicada' }, /fuente/);                     // cambiar estado sin fuente: no
-  await wno('update_accelerator', { uid: ac.uid, name: 'Renombrado' }, /no permitidos|400/);
+  await wno('create_accelerator', { name: 'Con estado', estado: 'Aceptada' }, /source/); await wno('create_accelerator', { name: 'Con inversión', investment: '100k' }, /not allowed|400/); await wno('create_accelerator', { name: 'F', deadline: '1/2/27' }, /YYYY/);
+  await wno('update_accelerator', { uid: ac.uid, estado: 'Aplicada' }, /source/);                     // cambiar estado sin fuente: no
+  await wno('update_accelerator', { uid: ac.uid, name: 'Renombrado' }, /not allowed|400/);
   const ua = await wok('update_accelerator', { uid: ac.uid, applied: d(-1), next: 'Subir deck', nextdate: d(5), notes: 'Segunda' }); assert.deepEqual(ua.changed.sort(), ['applied', 'next', 'nextdate', 'notes']); assert.equal(ua.accelerator.loc, 'Remoto'); assert(ua.accelerator.notes.startsWith('[agente-mcp ') && ua.accelerator.notes.includes('Pide deck') && ua.accelerator.notes.endsWith('Segunda'));
-  await wno('record_accelerator_decision', { uid: ac.uid, estado: 'Aceptada', source: 'x', verified: d(0) }, /fuente/); await wno('record_accelerator_decision', { uid: ac.uid, estado: 'Aceptada', source: 'correo del 20/12', verified: '2099-01-01' }, /verified/); await wno('record_accelerator_decision', { uid: ac.uid, estado: 'Inventado', source: 'correo', verified: d(0) }, /estado/);
+  await wno('record_accelerator_decision', { uid: ac.uid, estado: 'Aceptada', source: 'x', verified: d(0) }, /source/); await wno('record_accelerator_decision', { uid: ac.uid, estado: 'Aceptada', source: 'correo del 20/12', verified: '2099-01-01' }, /verified/); await wno('record_accelerator_decision', { uid: ac.uid, estado: 'Inventado', source: 'correo', verified: d(0) }, /estado/);
   const rd = await wok('record_accelerator_decision', { uid: ac.uid, estado: 'Aplicada', source: 'Correo de confirmación del 20/12', verified: d(0) }); assert.equal(rd.estado, 'Aplicada'); assert.deepEqual(rd.accelerator.decisions.map(x => [x.estado, x.by]), [['Aplicada', 'agente-mcp']]);
   assert.deepEqual((await wok('record_accelerator_decision', { uid: ac.uid, estado: 'Aplicada', source: 'Correo de confirmación del 20/12', verified: d(0) })).changed, []);   // idempotente
   assert.equal((await wok('update_accelerator', { uid: ac.uid, followup: { type: 'Correo', text: 'Preguntaron por el deck' } })).accelerator.log.length, 1);
@@ -219,5 +219,5 @@ const REDIR = 'https://chatgpt.com/connector_platform_oauth_redirect', b64 = b =
   assert(!all.join().includes('local-test-key'), 'la llave interna salió en una respuesta');
   // sin contraseña del CRM no hay MCP
   const pw = process.env.CRM_PASSWORD; delete process.env.CRM_PASSWORD; assert.equal((await call('POST', '/oauth/register', {}, { redirect_uris: [REDIR] })).code, 503); assert.equal((await rpc(at, 'ping')).code, 401); process.env.CRM_PASSWORD = pw;
-  console.log('mcp OK (' + tools.length + ' de lectura + ' + wl.slice(14).length + ' de edición; el token de solo lectura no escribe; ' + queries.length + ' consultas hasta aquí)');
+  console.log('mcp OK (' + tools.length + ' de lectura + ' + wl.slice(15).length + ' de edición; el token de read-only no escribe; ' + queries.length + ' consultas hasta aquí)');
 })().catch(e => { console.error(e); process.exit(1); });

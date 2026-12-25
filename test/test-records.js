@@ -78,8 +78,8 @@ const call = async (method, url, headers = {}, body) => { let code, out, hd; awa
   assert.equal((await put('ical-0001', 'secret', { name: 'Personal', url: 'https://evil.example/x.ics' })).code, 400);
   assert.equal((await put('ical-0001', 'secret', { name: 'Personal' })).code, 400);                      // nuevo sin enlace
   assert.equal((await put('ical-0001', 'secret', { name: 'Personal', url: URL1, color: 'rojo' })).code, 400);
-  assert.equal((await put('ical-0001', 'secret', { name: 'Personal', url: URL1, color: '#2f7a4f', extra: 'x' }, bot)).code, 403);
-  assert.equal((await put('ical-0001', 'secret', { name: 'Personal', url: URL1, color: '#2f7a4f', extra: 'x' })).code, 200);
+  assert.equal((await put('ical-0001', 'secret', { name: 'Personal', url: URL1, color: '#3f4ed8', extra: 'x' }, bot)).code, 403);
+  assert.equal((await put('ical-0001', 'secret', { name: 'Personal', url: URL1, color: '#3f4ed8', extra: 'x' })).code, 200);
   assert.equal(rec.get('ical-0001').data.extra, undefined);
   const g = (await call('GET', '/api/records', own)).out; assert(!g.includes('private-abc123def') && !g.includes('calendar.google.com'), 'la URL no debe salir'); assert(g.includes('"saved":true'));
   assert(!(await call('GET', '/api/records', bot)).out.includes('ical-0001'));

@@ -26,6 +26,9 @@ Object.assign(d, { 'pp.confirmed': '1', 'pd.owner': 'Camila', 'pd.date': '2026-1
 d['pp.validated'] = '1'; assert.equal(rec(d).lvl, 'acordado');
 assert.equal(rec(say(d, { 'pd.date': '30/12' })).lvl, 'propuesto');               // fecha mal escrita no cuenta
 
+// guion propio: sin mapa no se da nada por respondido; con mapa, solo lo que apunta a una pregunta contestada
+P.setRefs({}); assert.equal(rec({ transcript: 'Hay un problema con el inventario.', 'q05.a': 'El martes pasado…' }).id, 'case'); // q05 ya no significa «caso»
+P.setRefs({ case: 'q01' }); assert.notEqual(rec({ transcript: 'Hay un problema con el inventario.', 'q01.a': 'El martes pasado…' }).id, 'case'); P.setRefs(null);
 // --- Caso B: «interesante», sin problema recurrente, responsable ni fecha ---
 for (const t of ['Interesante.', 'Me parece interesante, pero no es un problema que tengamos. Funciona bien.', 'Muy interesante, suena bien. Nos pasó una vez.', 'Interesante. Ya tuvimos un error ayer, pero no es recurrente.']) {
   const b = rec({ transcript: t }); assert(!b.a.fit, t); assert.equal(b.lvl, 'explorando', t); assert.notEqual(b.id, 'pilot_flow', t);

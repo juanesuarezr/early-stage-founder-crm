@@ -35,7 +35,7 @@ const cookieOf = r => /m=([^;]+)/.exec(r.hd['Set-Cookie'])[1];
   assert.equal(JSON.parse((await call('GET', '/api/accelerators', { authorization: 'Bearer ' + keyB })).out).total, 0);
   assert.equal((await post(keyB, '/api/leads', { name: 'Contacto de Beto' })).code, 201);
   assert.equal(JSON.parse((await call('GET', '/api/leads', { authorization: 'Bearer ' + keyA })).out).total, 1);   // el id 1 de Beto no pisa el de Ana
-  assert.equal((await call('GET', '/api/leads', { authorization: 'Bearer ' + keyA.replace(/.$/, '0') })).code, 401); // llave alterada
+  assert.equal((await call('GET', '/api/leads', { authorization: 'Bearer ' + keyA.replace(/.$/, c => c == '0' ? '1' : '0') })).code, 401); // llave alterada
   assert.equal((await call('GET', '/api/leads', { authorization: 'Bearer ' + keyB.replace(/_\d+_/, '_1_') })).code, 401); // llave de Beto con el id de Ana
 
   // la llave no abre la pantalla ni la cuenta; la cookie sí; regenerar invalida la anterior

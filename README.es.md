@@ -5,6 +5,7 @@ Un CRM gratuito y autoalojado para **fundadores en etapa temprana**: el primer a
 - **Corre en tu computador.** Sin cuentas en la nube, sin telemetría. Tus datos viven en una carpeta local (`./data`).
 - **Un comando para empezar.** La primera vez crea tu cuenta (una contraseña).
 - **Listo para agentes de IA.** Una API REST y un servidor MCP opcional dejan que tu asistente lea el CRM y, si tú lo permites, lo actualice, con reglas estrictas (nunca borra tus entrevistas, nunca confirma puntajes por ti, nunca inventa datos).
+- **Hazlo tuyo.** Plantillas de arranque, guion y rúbrica editables, secciones propias con tus campos, un copiloto con tu propia IA, y la interfaz en español o inglés (`i18n-en.js`).
 - **Honesto por diseño.** Nada se envía solo ni se inventa: lo que no se sabe aparece como «No evaluado».
 
 ## Qué incluye

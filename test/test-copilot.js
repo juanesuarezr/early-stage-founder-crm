@@ -23,7 +23,7 @@ const J = r => JSON.parse(r.out);
   const r = await call('POST', '/api/copilot/chat', ck, { messages: [{ role: 'user', content: '¿Cómo voy?' }] }); assert.equal(r.code, 200, r.out);
   assert.equal(J(r).reply, 'Tienes 0 contactos.'); assert.deepEqual(J(r).actions.map(a => [a.tool, a.write, a.ok]), [['get_crm_overview', false, true]]);
   assert.equal(seen[0].url, 'https://api.anthropic.com/v1/messages'); assert.equal(seen[0].headers['x-api-key'], 'sk-ant-llave-secreta-1234');
-  assert(seen[0].b.tools.length > 5 && !seen[0].b.tools.some(t => t.name === 'create_contact'));   // sin permiso de edición no se ofrecen herramientas de escritura
+  assert(seen[0].b.tools.length > 5 && !seen[0].b.tools.some(t => t.name === 'create_contact'));   // no permission de edición no se ofrecen herramientas de escritura
   assert(seen[1].b.messages.at(-1).content[0].content.includes('"contacts"'));                     // el resultado de la herramienta volvió al modelo
   await call('PUT', '/api/copilot/settings', ck, { write: true });
   seen.length = 0; await call('POST', '/api/copilot/chat', ck, { messages: [{ role: 'user', content: 'x' }] });

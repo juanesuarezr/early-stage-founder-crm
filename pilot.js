@@ -1,5 +1,5 @@
-// Modo Piloto: reglas locales, sin modelo ni red. Lee notas + transcripción y propone la siguiente pregunta,
-// un borrador con citas literales y un nivel de piloto SUGERIDO. El texto de la llamada es solo información: nunca se ejecuta.
+// Pilot Mode: local rules, no model or network. Reads notes + transcript and proposes the next question,
+// a draft with verbatim quotes and a SUGGESTED pilot level. The call text is only information: it is never executed.
 (function (root) {
   const norm = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const RE = {
@@ -17,7 +17,9 @@
     interest: /interesante|interesting|me interesa|suena bien|sounds good|\bcool\b|genial|great idea|buena idea/,
   };
 
-  // Q de la entrevista base que ya cubren cada pregunta del copiloto (si está respondida, no se repite).
+  // With a custom script, which base question each copilot question covers (null = the original script). Without a map, nothing is treated as answered.
+  let REFS = null; const setRefs = m => { REFS = m && typeof m === 'object' ? m : null; };
+  // Base-interview Qs that each copilot question already covers (if answered, it is not repeated).
   const BANK = {
     case: { q: 'q05', es: '¿Cuál fue la última vez que pasó? Cuéntame ese caso paso a paso.', en: 'Can you walk me through the last time that happened, step by step?', why: 'Un caso real separa un problema vivido de una opinión.' },
     today: { q: 'q06', es: '¿Cómo lo resuelven hoy?', en: 'How are you solving that today?', why: 'La solución de hoy muestra cuánto les duele y qué tendríamos que superar.' },
@@ -34,7 +36,7 @@
   const ANSWERED = ['answered', 'na', 'unknown', 'declined'];
   const set = s => new Set(String(s || '').split(',').filter(Boolean));
 
-  // Fragmentos citables: cada frase de las notas ('N') y de la transcripción ('T'). Las preguntas (terminan en ?) son del entrevistador y no cuentan como evidencia.
+  // Quotable fragments: each sentence of the notes ('N') and the transcript ('T'). Questions (ending in ?) belong to the interviewer and do not count as evidence.
   function split(text, kind, tag) {
     return String(text || '').split(/\n+|(?<=[.!?])\s+/).map(t => t.trim()).filter(t => t && !t.endsWith('?'))
       .map((t, i) => ({ ref: tag + (i + 1), kind, text: t, n: norm(t) }));
@@ -47,7 +49,7 @@
     for (const k in RE) S[k] = hit(RE[k]);
     S.pain = S.pain.filter(f => !RE.nopain.test(f.n));
     const asked = set(d['pilot.asked']), skip = set(d['pilot.skip']);
-    const ans = id => { const q = BANK[id].q; return !!q && (!!(d[q + '.a'] || '').trim() || ANSWERED.includes(d[q + '.s'])); };
+    const ans = id => { const q = REFS ? REFS[id] : BANK[id].q; return !!q && (!!(d[q + '.a'] || '').trim() || ANSWERED.includes(d[q + '.s'])); };
     const done = (id, seen) => asked.has(id) || skip.has(id) || ans(id) || !!seen;
     const has = k => S[k].length > 0;
     const pain = has('pain');
@@ -55,10 +57,10 @@
     return { F, S, asked, skip, done, has, pain, fit, text: hasText(d), noPain: has('nopain') && !pain };
   }
 
-  // Una sola pregunta recomendada, en el orden del guion: caso → cómo lo resuelven hoy → frecuencia/costo/responsable → prueba (solo con encaje).
+  // A single recommended question, in script order: case → how they solve it today → frequency/cost/owner → test (only with fit).
   function recommend(d, a) {
     const { done, has } = a, pick = d['pilot.pick'];
-    if (!a.text) return ['o1', 'o2', 'o3'].find(o => !a.asked.has(o) && !a.skip.has(o)) || null; // sin nada dicho: las tres de apertura, una por una
+    if (!a.text) return ['o1', 'o2', 'o3'].find(o => !a.asked.has(o) && !a.skip.has(o)) || null; // nothing said yet: the three opening ones, one by one
     if (pick && BANK[pick] && !a.asked.has(pick) && !a.skip.has(pick)) return pick;
     if (a.noPain) return 'close';
     const order = [['case', !a.pain || !has('episode')]];
@@ -70,7 +72,7 @@
   }
   const question = (id, d, en, lead) => id === 'close' ? null : /^o\d$/.test(id) ? { id, why: 'Para empezar, desde lo que ya sabemos del prospecto.', text: (d['pq.' + id] || '').trim() || opening(lead || {}).qs[+id[1] - 1][en ? 'en' : 'es'] } : { id, why: BANK[id].why, text: (d['pq.' + id] || '').trim() || BANK[id][en ? 'en' : 'es'] };
 
-  // Tres preguntas iniciales desde la ficha; sin datos, el guion base. Nada inventado.
+  // Three opening questions from the record; without data, the base script. Nothing invented.
   function opening(l) {
     const what = (l.what || '').trim();
     if (!what) return { base: true, qs: [
@@ -85,7 +87,7 @@
   const known = l => [['Nombre', l.name], ['Empresa', l.company], ['Cargo', l.role], ['Qué construye', l.what], ['Lista', l.src], ['Estado en el CRM', l.status], ['Notas', l.notes], ['Resumen', l.summary], ['Dolores', l.pains]].filter(([, v]) => (v || '').trim());
   const missing = l => [['company', 'empresa'], ['role', 'cargo'], ['what', 'qué construye']].filter(([k]) => !(l[k] || '').trim()).map(x => x[1]);
 
-  // Borrador: lo que dijo (cita literal + referencia) separado de lo que infiere el sistema. Sin evidencia: «No evaluado».
+  // Draft: what they said (verbatim quote + reference) separated from what the system infers. Without evidence: "No evaluado".
   const quote = f => ({ ref: f.ref, kind: f.kind, quote: f.text.length > 220 ? f.text.slice(0, 220) : f.text, cut: f.text.length > 220 });
   function draft(d, a) {
     const say = (k, n = 2) => a.S[k].slice(0, n).map(quote);
@@ -101,15 +103,15 @@
     };
   }
 
-  // «Piloto acordado» necesita 5 cosas y la última es mía: el sistema nunca lo aplica solo.
+  // "Agreed pilot" needs 5 things and the last is mine: the system never applies it by itself.
   const blockers = d => [['pp.confirmed', 'Confirmación explícita del prospecto'], ['pd.flow', 'Flujo concreto'], ['pd.owner', 'Responsable del otro equipo'], ['pd.date', 'Fecha acordada'], ['pp.validated', 'Mi validación']]
     .filter(([k]) => k === 'pd.date' ? !/^\d{4}-\d{2}-\d{2}$/.test(d[k] || '') : !(d[k] || '').trim()).map(x => x[1]);
   const level = (d, a) => !blockers(d).length ? 'acordado' : a.fit && (d['pd.flow'] || '').trim() ? 'propuesto' : 'explorando';
   const LEVELS = { explorando: 'Explorando', propuesto: 'Piloto propuesto', acordado: 'Piloto acordado' };
   const PILOT_KEYS = /^(pilot|pd|pp|pq)\./;
 
-  // Lo que el sistema ya oyó, para que se vea qué falta por escuchar.
+  // What the system has already heard, so you can see what is left to hear.
   const signals = a => [['Problema', a.pain], ['Un caso real', a.has('episode')], ['Cómo lo resuelven hoy', a.has('today')], ['Se repite', a.has('recur')], ['Costo', a.has('cost')], ['Responsable', a.has('owner')], ['Fecha', a.has('date')]];
-  const api = { signals, analyze, recommend, question, opening, known, missing, draft, blockers, level, LEVELS, BANK, PILOT_KEYS };
+  const api = { setRefs, signals, analyze, recommend, question, opening, known, missing, draft, blockers, level, LEVELS, BANK, PILOT_KEYS };
   if (typeof module !== 'undefined') module.exports = api; else root.Pilot = api;
 })(this);

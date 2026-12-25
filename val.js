@@ -1,4 +1,4 @@
-// Pantalla de Validación de mercado (sin datos: todo llega de /api/validation con sesión).
+// Market validation screen (no data here: everything comes from /api/validation with a session).
 const VT = ['Investigación secundaria', 'Entrevista de descubrimiento', 'Prueba de concepto', 'Piloto', 'Pago real'];
 let V = null, vsub = 'Resumen', VF = { type: '', min: '', from: '', to: '', segment: '' };
 const vof = k => V.filter(r => r.kind === k), vid = id => V.find(r => r.id == id);

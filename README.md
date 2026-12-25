@@ -23,7 +23,8 @@ A free, self-hosted CRM built for **early-stage founders**: the messy first year
 | **Market intelligence** | Hypotheses, signals and evidence, linked together |
 | **Copilot** | A chat inside the CRM that uses your own AI (Anthropic or OpenAI key, stored in your account) with the same tools and rules as the MCP |
 | **Agent API / MCP** | Let an assistant (ChatGPT, Claude, your own script) work with the CRM under clear permissions |
-| **Make it yours** | Start from a template (customer discovery, B2B sales, fundraising, blank) and edit the interview script, rubric, pipeline stages, goals and name in Settings |
+| **Make it yours** | Start from a template (customer discovery, B2B sales, fundraising, blank) and edit the interview script, rubric, pipeline stages, goals and name in Settings; add **your own sections** with custom fields and states (they get a table, filters, detail panel and MCP/copilot tools) |
+| **English & Spanish** | The interface follows your browser language; switch it in Settings. Translations live in `i18n-en.js` (UI → English) and `i18n-es.js` (server messages → Spanish) — add or fix strings there (PRs welcome) |
 
 ## Quick start
 

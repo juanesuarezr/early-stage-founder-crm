@@ -1,6 +1,6 @@
-// Founder OS: módulos sobre una sola tabla de registros (/api/records). Cada módulo es configuración + un motor común;
-// calendario, tablero comercial, encuestas y ajustes tienen vista propia. Nada se envía solo; nada se inventa.
-(() => { // IIFE: no choca con los nombres globales de app.html
+// Founder OS: modules on a single records table (/api/records). Each module is configuration + a shared engine;
+// calendar, sales board, surveys and settings have their own view. Nothing is sent by itself; nothing is invented.
+(() => { // IIFE: does not clash with app.html's global names
 const MODTABS = ['Seguimientos', 'Comparar entrevistas', 'Calendario', 'Encuestas', 'Pipeline comercial', 'Cofundadores', 'Proveedores', 'Aceleradoras', 'Networking', 'Eventos', 'Configuración'];
 const KIND = { Calendario: 'event', Encuestas: 'survey', 'Pipeline comercial': 'deal', Cofundadores: 'cofounder', 'Proveedores': 'provider', Aceleradoras: 'accel', Networking: 'net', Eventos: 'evt' };
 const DEF = { name: '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone, datefmt: 'iso', qlang: 'es', goal_interviews: 50, goal_dp: 5, remind: '30',
@@ -10,7 +10,7 @@ const DEF = { name: '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone, da
   accelList: ['Resumen de la empresa', 'Problema y solución', 'Equipo', 'Tracción (solo lo verificable)', 'Demo o video', 'Deck', 'Cap table'] };
 let ICAL = { cals: [], at: 0, busy: false }, EXT = {}, REC = [], CFG = { ...DEF }, ME = 'owner', mq = {}, mw = null, mt = null, mu = null, mErr = '';
 
-// ---------- Google Calendar (solo lectura, enlaces iCal guardados en el servidor) ----------
+// ---------- Calendars (read-only, iCal links stored on the server) ----------
 const secrets = () => recs('secret');
 async function icalLoad(force) {
   if (!secrets().length) { ICAL.cals = []; return; }
@@ -30,7 +30,7 @@ function extPanel(u) {
   $('md').classList.add('on');
 }
 
-// ---------- datos ----------
+// ---------- data ----------
 const uuid = () => crypto.randomUUID(), recs = k => REC.filter(r => r.kind == k), live = k => recs(k).filter(r => !r.data.archived), byId = u => REC.find(r => r.uid == u);
 const calSoon = () => { const a = today(), b = addDays(a, 7); return live('event').filter(r => ['Planeado', 'Confirmado'].includes(r.data.estado) && r.data.date >= a && r.data.date <= b).length + ICAL.cals.reduce((n, c) => n + c.events.filter(e => e.date >= a && e.date <= b).length, 0); };
 const modCount = t => t == 'Configuración' ? '' : t == 'Seguimientos' ? S.leads.filter(l => l.next).length : t == 'Calendario' ? calSoon() : t == 'Comparar entrevistas' ? (typeof IV != 'undefined' ? civ().length : 0) : live(KIND[t]).length;
@@ -44,10 +44,10 @@ const ago = d => d ? Math.floor((Date.now() - new Date(d)) / 864e5) : null;
 const opts = (L, v, blank) => (blank === undefined ? '' : `<option value="">${blank}</option>`) + L.map(o => `<option ${o == v ? 'selected' : ''}>${esc(o)}</option>`).join('');
 
 
-// ---------- plantillas de arranque: el CRM se arma desde cero a tu medida ----------
+// ---------- starter templates: the CRM is built from scratch your way ----------
 const TEMPLATES = {
   discovery: { name: 'Descubrir qué necesitan tus clientes', desc: 'Entrevistas de descubrimiento con guion y rúbrica 0–3. Es el guion por defecto.', set: {} },
-  ventas: { name: 'Vender a empresas (B2B)', desc: 'Calificar prospectos, entender la decisión de compra y avanzar un pipeline.', set: { goal_interviews: 30, goal_dp: 3,
+  ventas: { name: 'Vender a empresas (B2B)', desc: 'Calificar prospectos, entender la decisión de compra y avanzar un pipeline.', set: { goal_interviews: 30, goal_dp: 3, pilotRefs: { today: 'q01', owner: 'q02', cost: 'q03' },
     qs: ['¿Cómo resuelves hoy este problema y quién lo hace?', '¿Quién participa en la decisión de compra?', '¿Qué presupuesto o rango tienes pensado para esto?', '¿Qué tendría que pasar para decidir en los próximos 30 días?', '¿Qué alternativas estás evaluando?', '¿Qué te preocupa o te frena?', '¿Para cuándo necesitas tenerlo funcionando?', '¿Quién más debería estar en la próxima conversación?'],
     fu: ['¿Qué pasó la última vez que compraron algo parecido?', '¿Qué necesitan ver en una prueba para decir que sí?', '¿Hay requisitos legales, de seguridad o de compras que debamos conocer?'] } },
   inversion: { name: 'Levantar inversión', desc: 'Conversaciones con inversionistas: qué buscan, cómo deciden y a quién más conocer.', set: { goal_interviews: 40, goal_dp: 3,
@@ -61,13 +61,30 @@ function onboardCard(n) {
 <div class="f" style="max-width:360px;margin:0 0 14px"><label for="ob_n">Nombre de tu empresa o proyecto</label><input id="ob_n" maxlength="40" autocomplete="off" placeholder="Ej. Acme"></div>
 <div class="grid">${Object.entries(TEMPLATES).map(([k, t]) => `<button type="button" class="box" style="text-align:left;cursor:pointer;margin:0" data-tpl="${k}"><b>${esc(t.name)}</b><br><span class="mu">${esc(t.desc)}</span></button>`).join('')}</div></section>`;
 }
+// ---------- custom sections: each person defines their own (name, states, fields) ----------
+const RESERVED = () => new Set([...MODTABS, 'Todos', 'Resumen', 'Preguntas', 'Validación', 'Customer Discovery', 'Design Partners', 'Candidatos', 'Interviews', 'Inversionistas', 'Fundraising', 'Evaluación de candidatos', 'Pipeline comercial'].map(x => x.toLowerCase()));
+const FT = { texto: 'text', 'párrafo': 'area', parrafo: 'area', 'número': 'num', numero: 'num', fecha: 'date', enlace: 'url', lista: 'sel' }, FTL = { text: 'texto', area: 'párrafo', num: 'número', date: 'fecha', url: 'enlace', sel: 'lista' };
+let CUSTOM = [];
+function applyCollections() {
+  for (const n of CUSTOM) { delete MOD[n]; delete KIND[n]; const i = MODTABS.indexOf(n); if (i >= 0) MODTABS.splice(i, 1); }
+  CUSTOM = []; const seen = RESERVED();
+  for (const c of Array.isArray(CFG.collections) ? CFG.collections.slice(0, 12) : []) {
+    if (!c || !/^x-[a-z0-9]{3,10}$/.test(c.id) || typeof c.name != 'string' || !c.name.trim() || seen.has(c.name.toLowerCase())) continue; seen.add(c.name.toLowerCase());
+    const F = (c.fields || []).slice(0, 15).filter(f => f && f.k && f.l && FTL[f.t]).map(f => f.t == 'sel' ? SEL(f.k, f.l, ['', ...(f.o || [])]) : ({ text: T, area: A, num: N, date: D, url: U }[f.t])(f.k, f.l));
+    MOD[c.name] = { kind: c.id, noun: c.noun || 'registro', st: c.states?.length ? c.states : ['Nuevo', 'En curso', 'Hecho'], log: ['Nota', 'Llamada', 'Correo', 'Reunión'], help: c.help || `Sección propia: ${c.name}.`,
+      cols: [['name', 'Nombre'], ['estado', 'Estado'], ...F.filter(f => f.t != 'area').slice(0, 3).map(f => [f.k, f.l])], filters: [['estado', 'Estado']], fields: [T('name', 'Nombre', { req: 1 }), ...(c.contact === false ? [] : [C]), ...F] };
+    KIND[c.name] = c.id; MODTABS.push(c.name); CUSTOM.push(c.name);
+  }
+}
+window.modCustom = () => CUSTOM;
 window.onboardCard = onboardCard; Object.defineProperty(window, 'CFG', { get: () => CFG, configurable: true });
 async function modLoad() {
   const [r, me] = await Promise.all([fetch('/api/records').catch(() => null), fetch('/api/me').catch(() => null)]);
-  if (r?.ok) { REC = (await r.json()).rows; CFG = { ...DEF, ...(byId('main')?.data || {}) }; METAS.entrevistas = +CFG.goal_interviews || 50; const okL = a => Array.isArray(a) && a.length >= 1 && a.length <= 30 && a.every(x => typeof x == 'string' && x.trim()); if (okL(CFG.qs)) { IQ.length = 0; IQ.push(...CFG.qs); } if (okL(CFG.fu)) { IF.length = 0; IF.push(...CFG.fu); }
+  if (r?.ok) { REC = (await r.json()).rows; CFG = { ...DEF, ...(byId('main')?.data || {}) }; METAS.entrevistas = +CFG.goal_interviews || 50; const okL = a => Array.isArray(a) && a.length >= 1 && a.length <= 30 && a.every(x => typeof x == 'string' && x.trim()); if (!window.QS0) window.QS0 = [...IQ]; if (okL(CFG.qs)) { IQ.length = 0; IQ.push(...CFG.qs); } const custom = okL(CFG.qs) && JSON.stringify(CFG.qs) != JSON.stringify(window.QS0); window.Pilot?.setRefs(custom ? (CFG.pilotRefs || {}) : null); if (okL(CFG.fu)) { IF.length = 0; IF.push(...CFG.fu); }
     window.IRUBX = Array.isArray(CFG.rubric) && CFG.rubric.every(r => Array.isArray(r) && r.length == 4 && r.every(x => typeof x == 'string' && x)) ? IQ.map((_, n) => CFG.rubric[n] || RUB0) : null; METAS.dp = +CFG.goal_dp || 5; }
   if (me?.ok) ME = (await me.json()).role;
-  if (S.leads.length || tab == 'Resumen') view();
+  applyCollections();
+  if (S.leads.length || tab == 'Resumen' || CUSTOM.includes(tab)) view();
   icalLoad();
 }
 async function recPut(uid, kind, data) {
@@ -82,7 +99,7 @@ async function recDel(uid, kind) {
   toast((r && (await r.json().catch(() => ({}))).error) || 'No se pudo eliminar'); return false;
 }
 
-// ---------- definición de módulos ----------
+// ---------- module definitions ----------
 const T = (k, l, o = {}) => ({ k, l, t: 'text', ...o }), A = (k, l, o = {}) => ({ k, l, t: 'area', w: 1, ...o }), SEL = (k, l, o_, o = {}) => ({ k, l, t: 'sel', o: o_, ...o }), D = (k, l, o = {}) => ({ k, l, t: 'date', ...o }), N = (k, l, o = {}) => ({ k, l, t: 'num', ...o }), U = (k, l, o = {}) => ({ k, l, t: 'url', ...o }), C = { k: 'contact', l: 'Contacto vinculado', t: 'contact' };
 const EVAL = ['No evaluado', 'Débil', 'Medio', 'Fuerte'], CRIT = ['Experiencia técnica', 'Conocimiento del sector', 'Construir y operar producto', 'Experiencia en startups', 'Visión y motivación', 'Comunicación, confianza y desacuerdos', 'Disponibilidad y situación actual'];
 const ALTO = ['No evaluado', 'Alto', 'Medio', 'Bajo'];
@@ -127,7 +144,7 @@ MOD['Comparar entrevistas'] = { kind: 'none', cmpiv: 1, help: 'Todas tus entrevi
 MOD.Calendario = { kind: 'event', noun: 'evento', cal: 1, help: 'Reuniones y tareas. Los recordatorios se guardan y aparecen aquí dentro; el CRM no envía notificaciones. Los calendarios de Google conectados son de solo lectura.' };
 MOD.Encuestas = { kind: 'survey', noun: 'encuesta', survey: 1, help: 'Diseña la encuesta, compártela con el enlace público y revisa las respuestas. Una respuesta de encuesta no cuenta como entrevista.' };
 
-// ---------- estado de filtros y utilidades de vista ----------
+// ---------- filter state and view utilities ----------
 const Q = t => mq[t] ||= { q: '', f: {}, v: '', all: false, sel: [] };
 const stOf = (t, d) => t == 'Pipeline comercial' ? d.etapa : d.estado;
 const facet = (t, k) => [...new Set(live(KIND[t]).map(r => r.data[k]).filter(Boolean))].sort();
@@ -136,7 +153,7 @@ const matches = (t, r) => { const m = MOD[t], q = Q(t), d = r.data; if (q.q && !
 const head = (t, extra = '') => `<div class="row" style="justify-content:space-between;align-items:flex-start;margin:6px 0 14px"><p class="mu" style="max-width:640px;margin:0">${esc(MOD[t].help)}</p><div class="row">${extra}</div></div>`;
 const recOf = (t, uid) => REC.find(r => r.uid == uid && r.kind == KIND[t]);
 
-// ---------- dibujo principal ----------
+// ---------- main drawing ----------
 function modDraw(t) {
   const m = MOD[t] || {}; let h; fillLeads(); if (t == 'Calendario') icalLoad();
   if (t == 'Configuración') h = cfgView();
@@ -177,7 +194,7 @@ function cmpView(t) {
 const qsBox = () => `<details class="box" style="margin-bottom:14px"><summary><b>Preguntas para entrevistas de cofundador</b> <span class="mu">editables · una por línea</span></summary><div class="f"><textarea data-cfg="cofQs" rows="8" aria-label="Preguntas para entrevistas de cofundador">${esc(CFG.cofQs.join('\n'))}</textarea></div><button class="btn s" data-cfgsave="cofQs">Guardar preguntas</button></details>`;
 const bankBox = () => { const B = live('answer'); return `<details class="box" style="margin-bottom:14px"><summary><b>Banco de borradores de respuestas</b> <span class="mu">${B.length} guardados · al insertarlos en un programa se copian</span></summary>${B.map(r => `<div class="li" style="cursor:default"><span><b>${esc(r.data.q)}</b><br><span class="mu">${esc((r.data.a || '').slice(0, 160))}</span></span><span><button class="btn s g" data-bedit="${r.uid}">Editar</button> <button class="btn s g" data-bdel="${r.uid}">Quitar</button></span></div>`).join('') || '<p class="mu">Aún no hay borradores. Guarda aquí respuestas que se repiten entre aplicaciones.</p>'}<div class="f"><label for="bq">Pregunta</label><input id="bq" maxlength="300"></div><div class="f"><label for="ba">Respuesta</label><textarea id="ba" rows="4"></textarea></div><button class="btn s" data-bsave>Guardar en el banco</button></details>`; };
 
-// ---------- calendario ----------
+// ---------- calendar ----------
 const evTime = d => (d.start || '').trim(), addDays = (s, n) => { const x = new Date(s + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const monday = s => { const x = new Date(s + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
 const evAt = d => new Date(d.date + 'T' + (d.start || '09:00'));
@@ -203,7 +220,7 @@ function calView() {
     `<div class="bar" style="padding:0 0 12px"><div class="row"><button class="btn s g" data-cal="-1" aria-label="Anterior">←</button><button class="btn s g" data-cal="0">Hoy</button><button class="btn s g" data-cal="1" aria-label="Siguiente">→</button></div><b style="min-width:180px">${title[0].toUpperCase() + title.slice(1)}</b>${['mes', 'semana', 'agenda'].map(v => `<button class="vt ${q.v == v ? 'on' : ''}" data-cv="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}<select data-ct="tipo" aria-label="Tipo"><option value="">Tipo: todos</option>${opts([...CFG.meet, 'Tarea'], q.tipo)}</select><select data-ct="estado" aria-label="Estado"><option value="">Estado: todos</option>${opts(ESTADOS_EV, q.estado)}</select><input data-ct="c" list="dl_leads" placeholder="Contacto…" aria-label="Filtrar por contacto" value="${q.cx || ''}"></div>${body}${ICAL.cals.length ? `<div class="row" style="margin:18px 0 12px;gap:8px;flex-wrap:wrap">${ICAL.cals.map((c, i) => `<button class="vt ${hid.includes(c.uid) ? '' : 'on'}" data-ctog="${c.uid}" aria-pressed="${!hid.includes(c.uid)}" style="${hid.includes(c.uid) ? '' : 'background:' + (/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#3f4ed8') + ';border-color:transparent'}">${esc(c.name)}</button>`).join('')}</div>` : ''}<p class="mu">${gstat} ${secrets().length ? '<button class="btn s g" data-icalr>Actualizar</button>' : ''}</p>`;
 }
 
-// ---------- semana con horas (estilo Google Calendar) ----------
+// ---------- week with hours (Google Calendar style) ----------
 const mins = t => { const [h, m] = (t || '').split(':'); return (+h || 0) * 60 + (+m || 0); }, HPX = 48, pad = n => String(n).padStart(2, '0');
 function weekGrid(E, w0, ti) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(w0, i)), N = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'], t0 = today();
@@ -222,7 +239,7 @@ function weekGrid(E, w0, ti) {
 }
 document.addEventListener('click', e => { const c = e.target.classList?.contains('tg-c') && e.target; if (c) openRec('Calendario', null, { date: c.dataset.day, start: pad(Math.floor(e.offsetY / HPX)) + ':00', end: pad(Math.min(23, Math.floor(e.offsetY / HPX) + 1)) + ':00' }); });
 
-// ---------- tareas y seguimientos: lo pendiente por fecha, no una tabla de contactos ----------
+// ---------- tasks and follow-ups: what is pending by date, not a table of contacts ----------
 const TASK_VERB = { Nuevo: 'Escribir a', Contactado: 'Dar seguimiento a', Respondió: 'Responder y agendar con', Agendado: 'Reunión con', Entrevistado: 'Cerrar pendientes con' };
 function tasksView() {
   const q = Q('Seguimientos'), t0 = today(), w = addDays(t0, 7), lists = ['', 'Candidatos', 'Interviews', 'Design partners', 'Inversionistas'];
@@ -235,8 +252,8 @@ function tasksView() {
   return head('Seguimientos', '') + `<div class="row" style="margin-bottom:12px;flex-wrap:wrap">${chips}</div>` + kp + (L.length ? G.filter(g => g[2].length).map(([t, c, X]) => `<section class="box tkg ${c}"><h2>${t} <b>${X.length}</b></h2>${(t == 'Más adelante' && !q.all ? X.slice(0, 25) : X).map(row).join('')}${t == 'Más adelante' && !q.all && X.length > 25 ? `<button class="btn g" data-tall>Ver los ${X.length}</button>` : ''}</section>`).join('') : '<div class="empty">Sin seguimientos pendientes. Cuando marques un contacto como «Contactado» el CRM le pone fecha de seguimiento.</div>');
 }
 
-// ---------- comparar entrevistas (misma rúbrica para todos) ----------
-// Los candidatos (candidatos a cofundador) se evalúan en «Evaluación de candidatos», no aquí.
+// ---------- compare interviews (same rubric for everyone) ----------
+// Candidates (co-founder candidates) are evaluated in "Candidate evaluation", not here.
 const civ = () => IV.filter(i => { const l = get(i.lead); return !l || !inCrm(l, 'Candidatos'); });
 function cmpIvView() {
   const rows = civ().map(i => { const d = i.data, T = ivTotals(d), prop = Array.from({ length: 10 }, (_, n) => { const p = 'q' + String(n + 1).padStart(2, '0'); return [d[p + '.sc'], d[p + '.ps']]; }), np = prop.filter(([c, p]) => (c === undefined || c === '') && p !== undefined && p !== '').length;
@@ -251,14 +268,14 @@ function cmpIvView() {
   return head('Comparar entrevistas', '') + main + `<details class="box" style="margin-top:14px"><summary><b>Puntaje por pregunta</b> <span class="mu">Q1 a Q10</span></summary>${q10}</details><details class="box" style="margin-top:10px"><summary><b>Todas las variables lado a lado</b> <span class="mu">${AN.length} variables</span></summary>${all}</details>`;
 }
 
-// ---------- importar una encuesta de Google Forms (CSV de respuestas) ----------
+// ---------- import a Google Forms survey (responses CSV) ----------
 const csvParse = t => { const rows = []; let r = [], c = '', q = false; t = t.replace(/^\uFEFF/, '');
   for (let i = 0; i < t.length; i++) { const ch = t[i];
     if (q) { if (ch == '"') { if (t[i + 1] == '"') { c += '"'; i++; } else q = false; } else c += ch; }
     else if (ch == '"') q = true; else if (ch == ',') { r.push(c); c = ''; }
     else if (ch == '\n' || ch == '\r') { if (ch == '\r' && t[i + 1] == '\n') i++; r.push(c); c = ''; rows.push(r); r = []; } else c += ch; }
   if (c || r.length) { r.push(c); rows.push(r); } return rows.filter(x => x.some(v => v.trim())); };
-// El tipo se adivina de los datos (se puede corregir antes de importar); nada se inventa: las opciones son las respuestas reales.
+// The type is guessed from the data (it can be corrected before importing); nothing is invented: the options are the real answers.
 function guessType(vals) { const V = vals.map(v => v.trim()).filter(Boolean); if (!V.length) return { type: 'corto' }; const U = [...new Set(V)];
   if (V.every(v => /^[1-5]$/.test(v))) return { type: 'escala' };
   if (U.every(v => /^(s[ií]|no|yes)$/i.test(v))) return { type: 'sino' };
@@ -323,7 +340,7 @@ function surveyDetail(s) {
   <h2 style="font:600 17px 'Inter Tight'">Resumen por pregunta</h2><div class="grid">${sum || '<p class="mu">Sin preguntas.</p>'}</div><h2 style="font:600 17px 'Inter Tight';margin-top:18px">Respuestas individuales</h2>${rows || '<div class="empty">Aún no hay respuestas.</div>'}`;
 }
 
-// ---------- configuración ----------
+// ---------- settings ----------
 function cfgView() {
   const own = ME == 'owner', c = CFG, f = (k, l, h = '') => `<div class="f"><label for="c_${k}">${l}</label>${h}</div>`, inp = (k, t = 'text', x = '') => `<input id="c_${k}" data-cfg="${k}" type="${t}" value="${esc(c[k])}" ${x}>`, ta = k => `<textarea id="c_${k}" data-cfg="${k}" rows="6">${esc((c[k] || []).join('\n'))}</textarea>`;
   const origin = location.origin, local = /^(localhost|127\.0\.0\.1)/.test(location.hostname), mcpUrl = origin + '/mcp';
@@ -333,21 +350,37 @@ function cfgView() {
 <ol class="mu" style="padding-left:20px;line-height:1.7;margin:8px 0 0"><li><b>Claude</b>: Configuración → Conectores → Agregar conector personalizado → pega la dirección.</li><li><b>ChatGPT</b>: Configuración → Apps → Crear app (modo desarrollador) → pega la dirección y elige OAuth.</li><li>Se abre una pantalla de este CRM: entra con tu cuenta y marca «Permitir también editar» solo si quieres que edite.</li></ol></div>
 <div><b>3 · Scripts y agentes (API)</b><p class="mu">Llave de API en el encabezado <code>Authorization: Bearer …</code>. Documentación: <code>docs/AGENT-API.md</code> del proyecto. En el modo multiusuario genérala o renuévala en <a href="/account">tu cuenta</a> (renovarla desconecta ChatGPT y Claude).</p></div></div></section>
 `;
-  return `<div class="grid">${ai}<section class="box"><h2>Preferencias</h2>${own ? '' : '<p class="mu">Cuenta limitada: solo lectura.</p>'}${f('name', 'Nombre visible', inp('name'))}${f('tz', 'Zona horaria', inp('tz', 'text', 'list="dl_tz"'))}${f('datefmt', 'Formato de fecha', `<select id="c_datefmt" data-cfg="datefmt">${[['iso', 'AAAA-MM-DD'], ['dmy', 'DD/MM/AAAA'], ['mdy', 'MM/DD/AAAA']].map(([v, l]) => `<option value="${v}" ${c.datefmt == v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}${f('qlang', 'Idioma de las preguntas sugeridas en el Modo Piloto', `<select id="c_qlang" data-cfg="qlang"><option value="es" ${c.qlang == 'es' ? 'selected' : ''}>Español</option><option value="en" ${c.qlang == 'en' ? 'selected' : ''}>Inglés</option></select>`)}${f('remind', 'Recordatorio por defecto en eventos nuevos', `<select id="c_remind" data-cfg="remind">${[['', 'Sin recordatorio'], ['15', '15 minutos antes'], ['30', '30 minutos antes'], ['60', '1 hora antes'], ['1440', '1 día antes']].map(([v, l]) => `<option value="${v}" ${c.remind == v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}<datalist id="dl_tz">${(Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).map(z => `<option>${z}</option>`).join('')}</datalist></section>
-  <section class="box"><h2>Metas del Centro de operaciones</h2>${f('goal_interviews', 'Entrevistas objetivo', inp('goal_interviews', 'number', 'min="1"'))}${f('goal_dp', 'Design partners objetivo', inp('goal_dp', 'number', 'min="1"'))}<p class="mu">Son metas tuyas, no resultados. El progreso sale de los datos del CRM.</p></section>
-  <section class="box w"><h2>Guion de entrevista</h2><p class="mu">Escribe tus propias preguntas, una por línea. Las respuestas guardadas se asocian por posición: agrega preguntas al final o cambia el guion antes de empezar a entrevistar.</p>${f('qs', 'Preguntas base (se puntúan 0 a 3)', `<textarea id="c_qs" data-cfg="qs" rows="10">${esc(IQ.join('\n'))}</textarea>`)}${f('fu', 'Preguntas de seguimiento (opcionales)', `<textarea id="c_fu" data-cfg="fu" rows="6">${esc(IF.join('\n'))}</textarea>`)}<div class="row"><button type="button" class="btn s g" data-cfgall>Guardar guion</button></div></section>
-  <section class="box w"><h2>Rúbrica de las entrevistas · 0 a 3</h2><p class="mu">La misma para todas las personas. Cambiarla afecta cómo se lee cada puntaje, no los puntajes ya guardados: si la cambias a media investigación, deja de ser comparable. Cámbiala al empezar.</p>${IQ.map((q, n) => `<div class="f"><label>Q${n + 1}. ${esc(q)}</label><div class="fg">${[0, 1, 2, 3].map(i => `<input data-rub="${n}|${i}" aria-label="Puntaje ${i} de la pregunta ${n + 1}" maxlength="120" value="${esc(ivRub(n)[i])}" ${own ? '' : 'disabled'}>`).join('')}</div></div>`).join('')}</section>
-  <section class="box"><h2>Pipeline comercial</h2>${f('stages', 'Etapas (una por línea, en orden)', ta('stages'))}<p class="mu">Ganado y Perdido deben existir. No puedes quitar una etapa que tenga oportunidades.</p></section>
+  const TYPES = [['texto', 'Texto corto'], ['párrafo', 'Texto largo'], ['número', 'Número'], ['fecha', 'Fecha'], ['enlace', 'Enlace'], ['lista', 'Lista de opciones']];
+  const fRow = f => `<div class="frow"><input data-fn maxlength="40" value="${esc(f?.l || '')}" placeholder="Nombre del campo" aria-label="Nombre del campo"><select data-ft aria-label="Tipo de campo">${TYPES.map(([v, l]) => `<option value="${v}" ${FTL[f?.t] == v ? 'selected' : ''}>${l}</option>`).join('')}</select><input data-fo value="${esc((f?.o || []).join(', '))}" placeholder="Opciones, separadas por coma" aria-label="Opciones" ${f?.t == 'sel' ? '' : 'hidden'}><button type="button" class="btn s g" data-fdel aria-label="Quitar campo">×</button></div>`;
+  window.fRowHtml = fRow;
+  const colEd = k => `<div class="box colbox" data-colid="${esc(k.id)}"><div class="fg"><div class="f"><label>Nombre de la sección</label><input data-cn maxlength="30" value="${esc(k.name)}" placeholder="Ej. Partners"></div><div class="f"><label>¿Cómo llamas a cada elemento? (singular)</label><input data-cs maxlength="30" value="${esc(k.noun || '')}" placeholder="Ej. partner"></div></div>
+<div class="f"><label>Etapas por las que pasa cada elemento</label><textarea data-cst rows="3" placeholder="Una por línea">${esc((k.states?.length ? k.states : ['Nuevo', 'En curso', 'Hecho']).join('\n'))}</textarea><small class="mu">Una por línea, en orden. La primera es la inicial.</small></div>
+<div class="f"><label>Información que guardas de cada uno</label><div data-fl>${(k.fields || []).map(fRow).join('')}</div><button type="button" class="btn s g" data-fadd>+ Agregar campo</button></div>
+<label class="chk"><input type="checkbox" data-cl ${k.contact === false ? '' : 'checked'}>Poder vincular cada elemento a un contacto</label><div class="row" style="justify-content:flex-end"><button type="button" class="btn s g" data-coldel="${esc(k.id)}">Quitar esta sección</button></div></div>`;
+  const cols = `<section class="box w"><h2>Tus secciones</h2><div id="colsed">${(c.collections || []).map(colEd).join('')}</div><div class="row"><button type="button" class="btn s g" data-coladd>+ Nueva sección</button><button type="button" class="btn s" data-cfgall>Guardar secciones</button></div><p class="mu" id="cfgmsg2" role="status"></p></section>`;
+  window.colEdHtml = colEd;
+  const tab = window.cfgTab || 'general';
+  return `<div class="cfg"><div class="cft" role="tablist">${[['general', 'General'],['interviews', 'Entrevistas'],['pipeline', 'Ventas y reuniones'],['sections', 'Secciones'],['ai', 'Conectar tu IA'],['calendars', 'Calendarios'],['account', 'Cuenta y datos']].map(([k, n]) => `<button type="button" role="tab" class="chip ${tab == k ? 'on' : ''}" data-cptab="${k}">${n}</button>`).join('')}</div>
+  <div class="cp" data-cp="general" ${tab == 'general' ? '' : 'hidden'}><h2 class="cph">General</h2><p class="mu cpl">Nombre, idioma, zona horaria y tus metas.</p><section class="box"><h2>Tu espacio</h2>${own ? '' : '<p class="mu">Cuenta limitada: solo lectura.</p>'}${f('lang', 'Idioma / Language', `<select id="c_lang" data-i18n-skip onchange="setLang(this.value)">${[['es', 'Español'], ['en', 'English']].map(([v, n]) => `<option value="${v}" ${(window.LANG || 'es') == v ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}${f('name', 'Nombre visible', inp('name'))}${f('tz', 'Zona horaria', inp('tz', 'text', 'list="dl_tz"'))}${f('datefmt', 'Formato de fecha', `<select id="c_datefmt" data-cfg="datefmt">${[['iso', 'AAAA-MM-DD'], ['dmy', 'DD/MM/AAAA'], ['mdy', 'MM/DD/AAAA']].map(([v, l]) => `<option value="${v}" ${c.datefmt == v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}${f('qlang', 'Idioma de las preguntas sugeridas en el Modo Piloto', `<select id="c_qlang" data-cfg="qlang"><option value="es" ${c.qlang == 'es' ? 'selected' : ''}>Español</option><option value="en" ${c.qlang == 'en' ? 'selected' : ''}>Inglés</option></select>`)}${f('remind', 'Recordatorio por defecto en eventos nuevos', `<select id="c_remind" data-cfg="remind">${[['', 'Sin recordatorio'], ['15', '15 minutos antes'], ['30', '30 minutos antes'], ['60', '1 hora antes'], ['1440', '1 día antes']].map(([v, l]) => `<option value="${v}" ${c.remind == v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}<datalist id="dl_tz">${(Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).map(z => `<option>${z}</option>`).join('')}</datalist></section>
+  <section class="box"><h2>Tus metas</h2>${f('goal_interviews', 'Entrevistas objetivo', inp('goal_interviews', 'number', 'min="1"'))}${f('goal_dp', 'Design partners objetivo', inp('goal_dp', 'number', 'min="1"'))}<p class="mu">Son tu objetivo, no un resultado: el progreso se calcula solo con lo que guardes en el CRM.</p></section>
+  </div>
+  <div class="cp" data-cp="interviews" ${tab == 'interviews' ? '' : 'hidden'}><h2 class="cph">Entrevistas</h2><p class="mu cpl">Las preguntas que haces en cada conversación.</p><section class="box"><h2>Tus preguntas</h2><p class="mu">Escribe una pregunta por línea. Las respuestas que ya guardaste se asocian por posición: agrega las nuevas al final, o cambia todo antes de empezar a entrevistar.</p>${f('qs', 'Preguntas base (se puntúan 0 a 3)', `<textarea id="c_qs" data-cfg="qs" rows="10">${esc(IQ.join('\n'))}</textarea>`)}${f('fu', 'Preguntas de seguimiento (opcionales)', `<textarea id="c_fu" data-cfg="fu" rows="6">${esc(IF.join('\n'))}</textarea>`)}</section>
+  <details class="box adv"><summary><b>Avanzado · cómo se puntúa cada pregunta</b></summary><p class="mu">La misma para todas las personas. Cambiarla afecta cómo se lee cada puntaje, no los puntajes ya guardados: si la cambias a media investigación, deja de ser comparable. Cámbiala al empezar.</p>${IQ.map((q, n) => `<div class="f"><label>Q${n + 1}. ${esc(q)}</label><div class="fg">${[0, 1, 2, 3].map(i => `<input data-rub="${n}|${i}" aria-label="Puntaje ${i} de la pregunta ${n + 1}" maxlength="120" value="${esc(ivRub(n)[i])}" ${own ? '' : 'disabled'}>`).join('')}</div></div>`).join('')}</details>
+  </div>
+  <div class="cp" data-cp="pipeline" ${tab == 'pipeline' ? '' : 'hidden'}><h2 class="cph">Ventas y reuniones</h2><p class="mu cpl">Las etapas de tus oportunidades y los tipos de reunión.</p><section class="box"><h2>Etapas de ventas</h2>${f('stages', 'Etapas (una por línea, en orden)', ta('stages'))}<p class="mu">Ganado y Perdido deben existir. No puedes quitar una etapa que tenga oportunidades.</p></section>
   <section class="box"><h2>Reuniones y aplicaciones</h2>${f('meet', 'Tipos de reunión (uno por línea)', ta('meet'))}${f('accelList', 'Checklist base de una aplicación (uno por línea)', ta('accelList'))}</section></div>
-  <div class="row" style="margin:14px 0">${own ? '<button class="btn" data-cfgall>Guardar configuración</button>' : ''}<span id="cfgmsg" class="mu" role="status"></span></div>
-  <section class="box" style="margin-bottom:14px"><h2>Conectar calendarios · solo lectura</h2><p class="mu">Ve tus reuniones de Google, Outlook o iCloud junto a las del CRM. Solo lectura: el CRM nunca escribe en tus calendarios. Pegas un enlace secreto que tu calendario te da; se guarda en el servidor y no se vuelve a mostrar.</p>${secrets().map(s => `<div class="li" style="cursor:default"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${/^#[0-9a-f]{6}$/i.test(s.data.color) ? s.data.color : '#3f4ed8'}"></i> <b>${esc(s.data.name)}</b><br><span class="mu">Enlace guardado en el servidor</span></span>${own ? `<button class="btn s g" data-icaldel="${s.uid}">Quitar</button>` : ''}</div>`).join('') || '<p class="mu">Todavía no hay calendarios conectados.</p>'}${own ? `<div class="row" style="margin:12px 0 6px">${[['g', 'Google'], ['o', 'Outlook'], ['a', 'iCloud']].map(([k, n]) => `<button type="button" class="chip ${(window.icProv || 'g') == k ? 'on' : ''}" data-icprov="${k}">${n}</button>`).join('')}</div>
+  <div class="cp" data-cp="sections" ${tab == 'sections' ? '' : 'hidden'}><h2 class="cph">Secciones</h2><p class="mu cpl">Crea tus propias listas, con los datos que necesites.</p>${cols}</div>
+  <div class="cp" data-cp="ai" ${tab == 'ai' ? '' : 'hidden'}><h2 class="cph">Conectar tu IA</h2><p class="mu cpl">Usa Claude, ChatGPT o tu propia llave con este CRM.</p>${ai}</div>
+  <div class="cp" data-cp="calendars" ${tab == 'calendars' ? '' : 'hidden'}><h2 class="cph">Calendarios</h2><p class="mu cpl">Ve tus reuniones de Google, Outlook o iCloud junto a las del CRM.</p><section class="box" ><h2>Conectar calendarios · solo lectura</h2><p class="mu">Ve tus reuniones de Google, Outlook o iCloud junto a las del CRM. Solo lectura: el CRM nunca escribe en tus calendarios. Pegas un enlace secreto que tu calendario te da; se guarda en el servidor y no se vuelve a mostrar.</p>${secrets().map(s => `<div class="li" style="cursor:default"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${/^#[0-9a-f]{6}$/i.test(s.data.color) ? s.data.color : '#3f4ed8'}"></i> <b>${esc(s.data.name)}</b><br><span class="mu">Enlace guardado en el servidor</span></span>${own ? `<button class="btn s g" data-icaldel="${s.uid}">Quitar</button>` : ''}</div>`).join('') || '<p class="mu">Todavía no hay calendarios conectados.</p>'}${own ? `<div class="row" style="margin:12px 0 6px">${[['g', 'Google'], ['o', 'Outlook'], ['a', 'iCloud']].map(([k, n]) => `<button type="button" class="chip ${(window.icProv || 'g') == k ? 'on' : ''}" data-icprov="${k}">${n}</button>`).join('')}</div>
 <ol class="mu" style="margin:6px 0 12px;padding-left:20px;line-height:1.7">${{ g: ['Abre <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noopener">Configuración de Google Calendar</a> y elige tu calendario a la izquierda.', 'Baja a «Integrar el calendario».', 'Copia la «Dirección secreta en formato iCal» y pégala abajo.'], o: ['Abre Outlook en la web → Configuración → Calendario → <a href="https://outlook.office.com/calendar/options/calendar/SharedCalendars" target="_blank" rel="noopener">Calendarios compartidos</a>.', 'En «Publicar un calendario» elige el calendario y el permiso «Puede ver todos los detalles», y pulsa Publicar.', 'Copia el enlace <b>ICS</b> y pégalo abajo.'], a: ['En la app Calendario de Mac: clic derecho en el calendario → «Compartir calendario…» → marca «Calendario público».', 'Copia el enlace que aparece (empieza por webcal://).', 'Pégalo abajo.'] }[window.icProv || 'g'].map(x => `<li>${x}</li>`).join('')}</ol>
 <div class="fg"><div class="f"><label for="ic_u">Enlace secreto</label><input id="ic_u" type="password" autocomplete="off" placeholder="Pega aquí el enlace .ics o webcal://"></div><div class="f"><label for="ic_n">Nombre (opcional)</label><input id="ic_n" maxlength="60" autocomplete="off" placeholder="Ej. Trabajo"></div><div class="f"><label for="ic_c">Color</label><input id="ic_c" type="color" value="#3f4ed8"></div></div><button class="btn" data-icaladd>Conectar calendario</button> <span id="icmsg" class="mu" role="status"></span>` : ''}</section>
-  <div class="grid"><section class="box"><h2>Integraciones</h2>${[['Google Calendar', secrets().length ? `Conectado en solo lectura (${secrets().length}). No escribe en Google.` : 'No conectado. Agrega un calendario arriba.'], ['Gmail', 'No conectado. El CRM no tiene credenciales ni código para Gmail.']].map(([n, s]) => `<div class="li" style="cursor:default"><span><b>${n}</b><br><span class="mu">${s}</span></span><span class="tag ${/^Conectado/.test(s) ? 'dir' : ''}">${/^Conectado/.test(s) ? 'Conectado' : 'No conectado'}</span></div>`).join('')}</section>
-  <section class="box"><h2>Cuenta y datos</h2><p>Acceso: <b>${own ? 'Cuenta principal' : 'Cuenta limitada (agente)'}</b></p>${own ? '<button class="btn g" data-export>Exportar todos los datos (JSON)</button><p class="mu">Incluye contactos, entrevistas y todos los módulos. No incluye contraseñas ni llaves.</p>' : '<p class="mu">La exportación requiere la cuenta principal.</p>'}<form method="post" action="/logout"><button class="btn g">Cerrar sesión</button></form></section></div>`;
+  </div>
+  <div class="cp" data-cp="account" ${tab == 'account' ? '' : 'hidden'}><h2 class="cph">Cuenta y datos</h2><p class="mu cpl">Tu acceso, exportar y cerrar sesión.</p><div class="grid"><section class="box"><h2>Integraciones</h2>${[['Google Calendar', secrets().length ? `Conectado en solo lectura (${secrets().length}). No escribe en Google.` : 'No conectado. Agrega un calendario arriba.'], ['Gmail', 'No conectado. El CRM no tiene credenciales ni código para Gmail.']].map(([n, s]) => `<div class="li" style="cursor:default"><span><b>${n}</b><br><span class="mu">${s}</span></span><span class="tag ${/^Conectado/.test(s) ? 'dir' : ''}">${/^Conectado/.test(s) ? 'Conectado' : 'No conectado'}</span></div>`).join('')}</section>
+  <section class="box"><h2>Cuenta y datos</h2><p>Acceso: <b>${own ? 'Cuenta principal' : 'Cuenta limitada (agente)'}</b></p>${own ? '<button class="btn g" data-export>Exportar todos los datos (JSON)</button><p class="mu">Incluye contactos, entrevistas y todos los módulos. No incluye contraseñas ni llaves.</p>' : '<p class="mu">La exportación requiere la cuenta principal.</p>'}<form method="post" action="/logout"><button class="btn g">Cerrar sesión</button></form></section></div>
+  ${own ? `<div class="cfgbar" data-cfgbar ${['general', 'interviews', 'pipeline'].includes(tab) ? '' : 'hidden'}><span id="cfgmsg" class="mu" role="status"></span><button class="btn" data-cfgall>Guardar cambios</button></div>` : '<span id="cfgmsg"></span>'}</div>`;
 }
 
-// ---------- panel de edición ----------
+// ---------- edit panel ----------
 const gmeta = t => MOD[t];
 function openRec(t, uid, pre) {
   const m = gmeta(t), r = uid && recOf(t, uid); mt = t; mu = uid || uuid(); mErr = '';
@@ -379,7 +412,7 @@ function fieldHtml(f, v) {
   return `<div class="f" ${w}>${lab}<input ${a} type="${t}" ${x} value="${esc(v ?? '')}"></div>`;
 }
 const qEditor = () => `<div class="f" style="grid-column:1/-1"><label>Preguntas</label>${(mw.questions || []).map((q, i) => `<div class="box" style="padding:12px;margin:6px 0"><div class="row"><select data-qa="${i}|type" aria-label="Tipo de pregunta">${Object.entries(QT).map(([k, l]) => `<option value="${k}" ${q.type == k ? 'selected' : ''}>${l}</option>`).join('')}</select><label class="mu"><input type="checkbox" data-qa="${i}|req" ${q.req ? 'checked' : ''}> Obligatoria</label><span style="flex:1"></span><button type="button" class="btn s g" data-qmv="${i}|-1" aria-label="Subir">↑</button><button type="button" class="btn s g" data-qmv="${i}|1" aria-label="Bajar">↓</button><button type="button" class="btn s g" data-qdel="${i}">Eliminar</button></div><input data-qa="${i}|t" value="${esc(q.t)}" placeholder="Texto de la pregunta" aria-label="Texto de la pregunta" style="margin-top:6px">${['unica', 'multiple'].includes(q.type) ? `<textarea data-qa="${i}|opts" rows="3" placeholder="Una opción por línea" aria-label="Opciones" style="margin-top:6px">${esc((q.opts || []).join('\n'))}</textarea>` : ''}</div>`).join('')}<button type="button" class="btn s g" data-qadd>+ Agregar pregunta</button></div>`;
-// ---------- preparación y entrevista dentro de la tarjeta de la reunión: es la MISMA información de la ficha y de su entrevista ----------
+// ---------- preparation and interview inside the meeting card: it is the SAME information as the contact record and its interview ----------
 const PQ = {}; let pqT;
 const prepIv = id => ivOf(id).at(-1);
 function prepHtml(l) {
@@ -420,7 +453,7 @@ function extras(t) {
   if (m.evt && !mw.__new) h += `<div class="f" style="grid-column:1/-1"><label>Calendario y tareas</label><div class="row">${mw.calUid && byId(mw.calUid) ? `<button type="button" class="btn s g" data-mopen="Calendario|${mw.calUid}">Ver en el calendario</button>` : `<button type="button" class="btn s" data-evcal ${mw.start ? '' : 'disabled title="Pon primero la fecha de inicio"'}>Agregar al calendario</button>`}<input type="date" id="evtask" value="${esc(mw.reg_deadline || '')}" aria-label="Fecha de la tarea"><button type="button" class="btn s g" data-evtask>Crear tarea para esa fecha</button></div></div>`;
   return h;
 }
-// ---------- las tarjetas que creó el agente se comparan con Google: avisan si la reunión se movió o ya no está (nunca se cambian solas) ----------
+// ---------- cards the agent created are compared with the calendar: they warn if the meeting moved or is gone (they are never changed by themselves) ----------
 let SYNC = {};
 function syncCheck() {
   SYNC = {}; if (!ICAL.cals.length || ICAL.cals.some(c => c.error)) return;
@@ -459,7 +492,7 @@ async function saveRec() {
   if (mt == 'Calendario' && d.estado == 'Realizado' && prev?.estado != 'Realizado') await syncInterview(d);
   toast('Guardado'); $('md').classList.remove('on'); mw = null; view();
 }
-// Al marcar una reunión como realizada, anota el resultado en la entrevista vinculada (sin crear otra y sin tocar las revisadas).
+// When a meeting is marked done, the result is noted on the linked interview (without creating another and without touching reviewed ones).
 async function syncInterview(d) {
   const iv = d.interview && typeof IV != 'undefined' && IV.find(i => i.uid == d.interview); if (!iv) return;
   if (iv.data.reviewed) return toast('La entrevista vinculada ya está revisada: no se modificó');
@@ -469,7 +502,7 @@ async function syncInterview(d) {
   if (r?.ok) { iv.data.notes = notes; toast('Entrevista actualizada'); } else toast('No se pudo actualizar la entrevista');
 }
 
-// ---------- eventos del documento ----------
+// ---------- document events ----------
 const parseVal = (e, f) => { const v = e.value; return f == 'contact' ? lparse(v) : e.type == 'number' ? (v === '' ? '' : +v) : v; };
 document.addEventListener('input', e => {
   const t = e.target, md = t.closest('#md'); if (!md || !mw) return;
@@ -478,6 +511,7 @@ document.addEventListener('input', e => {
   for (const [att, arr] of [['qa', 'questions'], ['da', 'datos'], ['ca', 'checklist'], ['aa', 'answers']]) if (t.dataset[att]) { const [i, k] = t.dataset[att].split('|'); sub(arr, 0, +i, k, t.type == 'checkbox' ? t.checked : k == 'opts' ? t.value.split('\n').map(x => x.trim()).filter(Boolean) : t.value); }
 });
 document.addEventListener('change', async e => {
+  if (e.target.matches?.('[data-ft]')) { const o = e.target.closest('.frow').querySelector('[data-fo]'); o.hidden = e.target.value != 'lista'; if (!o.hidden) o.focus(); }
   const t = e.target, md = t.closest('#md');
   if (md && mw) {
     if (t.dataset.f == 'etapa' || t.dataset.f == 'estado' || t.dataset.f == 'contact' || t.dataset.qa?.endsWith('|type')) { if (t.dataset.f) mw[t.dataset.f] = parseVal(t, t.dataset.f); if (t.dataset.qa) mw.questions[+t.dataset.qa.split('|')[0]].type = t.value; return panel(); }
@@ -499,7 +533,7 @@ document.addEventListener('submit', e => { if (e.target.id == 'mform') { e.preve
 document.addEventListener('keydown', e => { if (e.key == 'Escape' && $('md')?.classList.contains('on')) { $('md').classList.remove('on'); mw = null; } if (e.key == 'Enter' && e.target.matches?.('#mod tr[data-mopen]')) e.target.click(); });
 document.addEventListener('click', async e => {
   if (e.target.closest('input,select,textarea')) return;
-  const b = e.target.closest('#mod button,#mod tr[data-mopen],#md button,[data-go],[data-mopen],[data-tpl]'); if (!b) return; const a = b.dataset;
+  const b = e.target.closest('#mod button,#mod tr[data-mopen],#md button,[data-go],[data-mopen],[data-tpl],[data-cptab]'); if (!b) return; const a = b.dataset;
   if (a.tl !== undefined) { Q('Seguimientos').l = a.tl; return modDraw('Seguimientos'); }
   if ('tall' in a) { Q('Seguimientos').all = true; return modDraw('Seguimientos'); }
   if (a.tdone || a.tsnz) { const l = get(a.tdone || a.tsnz); if (!l) return; l.next = a.tdone ? '' : addDays(today(), 3); save(); toast(a.tdone ? 'Seguimiento hecho' : 'Pospuesto 3 días'); return view(); }
@@ -512,7 +546,7 @@ document.addEventListener('click', async e => {
   if (a.pqopen) { $('md').classList.remove('on'); mw = null; return ivOpen(get(a.pqopen)); }
   if ('mclose' in a) { $('md').classList.remove('on'); mw = null; return; }
   if (a.mv) { Q(tab).v = a.mv; return modDraw(tab); }
-  if ('cofimp' in a) { // crea una ficha de evaluación por cada candidato entrevistado que aún no tenga una
+  if ('cofimp' in a) { // creates an evaluation record for each interviewed candidate that does not have one yet
     const has = new Set(live('cofounder').map(r => r.data.contact)), L = S.leads.filter(l => inCrm(l, 'Candidatos') && !has.has(l.id) && (l.status == 'Entrevistado' || ivOf(l.id).length || (l.summary || '').trim()));
     if (!L.length) return toast('No hay candidatos entrevistados nuevos para traer');
     b.disabled = true; let ok = 0; for (const l of L) if (await recPut('cof-' + uuid().slice(0, 12), 'cofounder', { name: l.name || l.company || 'Candidato ' + l.id, contact: l.id, estado: 'Primera conversación' })) ok++;
@@ -521,7 +555,12 @@ document.addEventListener('click', async e => {
   if (a.cal !== undefined) { const Z = Q('Calendario'); Z.d = a.cal == '0' ? today() : Z.v == 'mes' ? (() => { const x = new Date(Z.d.slice(0, 8) + '01T12:00'); x.setMonth(x.getMonth() + +a.cal); return x.toISOString().slice(0, 10); })() : addDays(Z.d, +a.cal * 7); return modDraw('Calendario'); }
   if (a.ctog) { const Z = Q('Calendario'), h = Z.hide || []; Z.hide = h.includes(a.ctog) ? h.filter(x => x != a.ctog) : [...h, a.ctog]; return modDraw('Calendario'); }
   if ('icalr' in a) return icalLoad(true);
-  if (a.tpl) { const t = TEMPLATES[a.tpl], nm = ($('ob_n')?.value || '').trim(); if (!t) return; if (await recPut('main', 'config', { ...t.set, ...(nm ? { name: nm } : {}), onboarded: true })) { await modLoad(); view(); toast('Listo: tu CRM está armado. Puedes cambiarlo en Configuración.'); } return; }
+  if (a.tpl) { const t = TEMPLATES[a.tpl], nm = ($('ob_n')?.value || '').trim(); if (!t) return; if (await recPut('main', 'config', { pilotRefs: {}, qs: null, fu: null, ...t.set, ...(nm ? { name: nm } : {}), onboarded: true })) { await modLoad(); view(); toast('Listo: tu CRM está armado. Puedes cambiarlo en Configuración.'); } return; }
+  if (a.cptab) { window.cfgTab = a.cptab; document.querySelectorAll('.cp').forEach(p => p.hidden = p.dataset.cp != a.cptab); document.querySelectorAll('[data-cptab]').forEach(x => x.classList.toggle('on', x.dataset.cptab == a.cptab)); const bar = document.querySelector('[data-cfgbar]'); if (bar) bar.hidden = !['general', 'interviews', 'pipeline'].includes(a.cptab); return scrollTo({ top: 0 }); }
+  if ('fadd' in a) { b.previousElementSibling.insertAdjacentHTML('beforeend', fRowHtml()); return b.previousElementSibling.lastElementChild.querySelector('[data-fn]').focus(); }
+  if ('fdel' in a) return b.closest('.frow').remove();
+  if ('coladd' in a) { $('colsed').insertAdjacentHTML('beforeend', colEdHtml({ id: 'x-' + Math.random().toString(36).slice(2, 8), name: '', noun: '', states: [], fields: [] })); return; }
+  if (a.coldel) { const el = document.querySelector(`[data-colid="${a.coldel}"]`), n = live(a.coldel).length; if (n) return toast(`Tiene ${n} registros: no se puede quitar la sección mientras los tenga`); el?.remove(); return toast('Quitada. Guarda para confirmar.'); }
   if (a.icprov) { window.icProv = a.icprov; return modDraw('Configuración'); }
   if ('icaladd' in a) { const u = $('ic_u').value.trim(), msg = $('icmsg'); const n = $('ic_n').value.trim() || (/google/.test(u) ? 'Google Calendar' : /outlook/.test(u) ? 'Outlook' : /icloud/.test(u) ? 'iCloud' : 'Calendario'); if (!u) { msg.textContent = 'Pega el enlace secreto de tu calendario.'; msg.className = 'due'; return; }
     msg.textContent = 'Conectando…'; msg.className = 'mu'; b.disabled = true; const ok = await recPut('ical-' + uuid().slice(0, 12), 'secret', { name: n, url: u, color: $('ic_c').value }); b.disabled = false;
@@ -578,24 +617,38 @@ function manualForm(u) {
     if (await recPut(uuid(), 'resp', { survey: u, at: new Date().toISOString(), answers: ans, consent: true, source: 'manual', contact: lparse($('r_c').value) || '' })) { $('md').classList.remove('on'); toast('Respuesta guardada'); modDraw('Encuestas'); } };
 }
 async function cfgSave() {
-  const g = k => document.querySelector(`[data-cfg="${k}"]`), lines = k => g(k).value.split('\n').map(x => x.trim()).filter(Boolean), msg = $('cfgmsg'), e = [];
+  const g = k => document.querySelector(`[data-cfg="${k}"]`), lines = k => g(k).value.split('\n').map(x => x.trim()).filter(Boolean), msg = document.querySelector('[data-cp]:not([hidden]) #cfgmsg2') || $('cfgmsg'), e = [];
   const stages = lines('stages'), used = new Set(live('deal').map(r => r.data.etapa)); const gi = +g('goal_interviews').value, gd = +g('goal_dp').value;
   if (new Set(stages).size != stages.length) e.push('Hay etapas repetidas.'); if (!stages.includes('Ganado') || !stages.includes('Perdido')) e.push('Ganado y Perdido deben existir.'); for (const u of used) if (!stages.includes(u)) e.push(`La etapa "${u}" tiene oportunidades: muévelas antes de quitarla.`);
   if (!(gi >= 1) || !(gd >= 1)) e.push('Las metas deben ser números positivos.'); if (!lines('meet').length) e.push('Deja al menos un tipo de reunión.');
   const qs = lines('qs'), fu = lines('fu'); if (!qs.length || qs.length > 30) e.push('Escribe entre 1 y 30 preguntas base.'); if (fu.length > 30) e.push('Máximo 30 preguntas de seguimiento.');
+  const prev = Object.fromEntries((CFG.collections || []).map(k => [k.id, k])), collections = [], seenN = RESERVED(); for (const el of document.querySelectorAll('[data-colid]')) {
+    const id = el.dataset.colid, name = el.querySelector('[data-cn]').value.trim(), noun = el.querySelector('[data-cs]').value.trim() || 'registro', L = s => el.querySelector(s).value.split('\n').map(x => x.trim()).filter(Boolean);
+    if (!name) { if (el.querySelectorAll('.frow [data-fn]').length && [...el.querySelectorAll('.frow [data-fn]')].some(i => i.value.trim()) || (prev[id] && live(id).length)) e.push('Una sección no tiene nombre.'); continue; }
+    if (seenN.has(name.toLowerCase())) e.push(`El nombre «${name}» ya existe o está reservado.`); seenN.add(name.toLowerCase());
+    const states = L('[data-cst]'); if (!states.length || states.length > 15 || new Set(states).size != states.length) e.push(`«${name}»: de 1 a 15 estados distintos.`);
+    const old = Object.fromEntries((prev[id]?.fields || []).map(f => [f.l.toLowerCase(), f.k])), fields = [], labs = new Set();
+    for (const row of el.querySelectorAll('.frow')) { const l = row.querySelector('[data-fn]').value.trim(), ty = row.querySelector('[data-ft]').value, o = row.querySelector('[data-fo]').value, t = FT[ty]; if (!l) continue;
+      if (labs.has(l.toLowerCase())) e.push(`«${name}»: campo repetido «${l}».`); labs.add(l.toLowerCase());
+      const opts = o.split(',').map(x => x.trim()).filter(Boolean); if (t == 'sel' && !opts.length) e.push(`«${name}»: el campo «${l}» es una lista: escribe sus opciones.`);
+      fields.push({ k: old[l.toLowerCase()] || 'f' + Math.random().toString(36).slice(2, 7), l, t, ...(t == 'sel' ? { o: opts } : {}) }); }
+    if (fields.length > 15) e.push(`«${name}»: máximo 15 campos.`);
+    collections.push({ id, name, noun, states, fields, contact: el.querySelector('[data-cl]').checked }); }
+  if (collections.length > 12) e.push('Máximo 12 secciones propias.');
+  for (const k of CFG.collections || []) if (!collections.some(x => x.id == k.id) && live(k.id).length) e.push(`La sección «${k.name}» tiene registros: no se puede quitar.`);
   const rub = qs.map((_, n) => [0, 1, 2, 3].map(i => { const el = document.querySelector(`[data-rub="${n}|${i}"]`); return el ? el.value.trim() : RUB0[i]; })); if (rub.some(r => r.some(x => !x))) e.push('La rúbrica no puede tener niveles vacíos.');
   if (e.length) { msg.textContent = e.join(' '); msg.className = 'due'; return; }
-  const v = { name: g('name').value.trim(), tz: g('tz').value.trim() || DEF.tz, datefmt: g('datefmt').value, qlang: g('qlang').value, remind: g('remind').value, goal_interviews: gi, goal_dp: gd, stages, meet: lines('meet'), accelList: lines('accelList'), rubric: rub, qs, fu };
-  msg.textContent = 'Guardando…'; msg.className = 'mu'; if (await recPut('main', 'config', v)) { CFG = { ...CFG, ...v }; IQ.length = 0; IQ.push(...qs); IF.length = 0; IF.push(...fu); window.IRUBX = rub; METAS.entrevistas = gi; METAS.dp = gd; msg.textContent = 'Configuración guardada.'; }
+  const v = { name: g('name').value.trim(), tz: g('tz').value.trim() || DEF.tz, datefmt: g('datefmt').value, qlang: g('qlang').value, remind: g('remind').value, goal_interviews: gi, goal_dp: gd, stages, meet: lines('meet'), accelList: lines('accelList'), rubric: rub, qs, fu, collections };
+  msg.textContent = 'Guardando…'; msg.className = 'mu'; if (await recPut('main', 'config', v)) { CFG = { ...CFG, ...v }; IQ.length = 0; IQ.push(...qs); IF.length = 0; IF.push(...fu); window.Pilot?.setRefs(JSON.stringify(qs) != JSON.stringify(window.QS0) ? (CFG.pilotRefs || {}) : null); window.IRUBX = rub; METAS.entrevistas = gi; METAS.dp = gd; applyCollections(); view(); toast('Configuración guardada'); }
 }
 
-// ---------- integración con el resto del CRM ----------
-function modRel(l) { // lo que está vinculado a este contacto, sin duplicar su ficha
+// ---------- integration with the rest of the CRM ----------
+function modRel(l) { // what is linked to this contact, without duplicating its record
   const R = REC.filter(r => r.data.contact == l.id && !r.data.archived && KIND_T(r.kind)); if (!R.length) return '';
   return `<div class="f"><label>Relacionado en otros módulos</label><div class="row">${R.map(r => `<button class="btn s g" data-mopen="${KIND_T(r.kind)}|${r.uid}">${KIND_T(r.kind)}: ${esc(r.data.name || '')}</button>`).join('')}</div></div>`;
 }
 const KIND_T = k => Object.entries(KIND).find(([, v]) => v == k)?.[0];
-function modDash() { // métricas reales; cada tarjeta lleva a su lista
+function modDash() { // real metrics; each card leads to its list
   const t0 = today(), in7 = addDays(t0, 7), in14 = addDays(t0, 14);
   const ev = live('event').filter(r => ['Planeado', 'Confirmado'].includes(r.data.estado) && r.data.date >= t0 && r.data.date <= in7 && r.data.tipo != 'Tarea'), tk = live('event').filter(r => r.data.tipo == 'Tarea' && ['Planeado', 'Confirmado'].includes(r.data.estado) && r.data.date < t0);
   const open = live('deal').filter(r => !ETAPAS_CIERRE.includes(r.data.etapa)), cur = [...new Set(open.map(r => r.data.moneda || 'USD'))];

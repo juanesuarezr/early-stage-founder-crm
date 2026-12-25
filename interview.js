@@ -1,7 +1,7 @@
-// Entrevistas de descubrimiento (sin datos: todo llega de /api/interviews con sesión).
+// Discovery interviews (no data here: everything comes from /api/interviews with a session).
 const IQ = ['Could you briefly tell me about your company and what you do day to day?', 'What are the biggest challenges you\'re currently facing in your work?', 'Which tasks still take a lot of manual effort or someone\'s constant attention, and why?', 'Has this problem come up recently in a way that cost you time, money or customers?', 'Can you walk me through a specific example where this became a problem?', 'How are you currently solving that problem?', 'What are the limitations of your current solution?', 'How frequently does this happen, and what does it cost you in time or money?', 'Are you actively looking for a solution or allocating resources to solve this?', 'Who else would you recommend I speak with to better understand this space?'];
 const IF = ['Which alternatives have you evaluated, and why weren\'t they enough?', 'What would need to happen for you to trust a new solution with this part of your work?', 'What prevents you from fixing or automating this today?', 'If a perfect solution existed tomorrow, what problems would remain?', 'How much time or money have you already invested in solving this?', 'Who owns this problem within your organization?', 'Would you be open to testing a solution if we decided to build one?', 'What else is holding your team back from solving this?'];
-// Rúbrica única 0-3 por pregunta base: la misma para todos. Editable en Configuración (window.IRUBX).
+// One 0-3 rubric per base question: the same for everyone. Editable in Settings (window.IRUBX).
 const IR = [['No explicó su empresa', 'Descripción vaga', 'Descripción clara, sin detalle', 'Descripción clara con clientes y contexto concretos'],
   ['Ningún reto', 'Retos genéricos', 'Reto concreto de su trabajo', 'Reto concreto con detalle y consecuencias'],
   ['No dijo', 'Habla de trabajo manual en general', 'Tareas manuales concretas', 'Tareas manuales concretas y por qué siguen así'],
@@ -12,7 +12,7 @@ const IR = [['No explicó su empresa', 'Descripción vaga', 'Descripción clara,
   ['No sabe', 'Solo cualitativo («a veces»)', 'Frecuencia o costo cuantificado', 'Frecuencia y costo cuantificados'],
   ['No', 'Curiosidad', 'Evalúa activamente', 'Tiene presupuesto, responsable o plazo'],
   ['Ninguno', 'Menciona a alguien sin nombre', 'Da un nombre', 'Da nombres y ofrece presentarlos']];
-// Tabla de análisis: las mismas 12 variables para todas las entrevistas. Vacío = «No evaluado». Design partner y Piloto se derivan de lo que tú validas (no se escriben aquí).
+// Analysis table: the same 12 variables for every interview. Empty = "No evaluado" (not evaluated). Design partner and Pilot are derived from what you validate (not typed here).
 const AN = [['Mercado', 'an.market'], ['Caso de uso', 'an.usecase'], ['Tipo de cliente', 'an.client', ['Individuo', 'Startup', 'Pyme', 'Empresa grande', 'Sector público', 'Otro']], ['Cómo lo resuelve hoy', 'an.channel', ['Hoja de cálculo', 'Herramienta de pago', 'Servicio externo', 'Desarrollo propio', 'No lo resuelve', 'Otro']],
   ['Solución actual', 'solutions'], ['Problema identificado', 'pain1'], ['Barrera mencionada', 'an.barrier', ['Regulación y cumplimiento', 'Seguridad y privacidad', 'Costo', 'Integración técnica', 'Confianza del cliente', 'Ninguna', 'Otra']],
   ['Frecuencia', 'frequency', 'F'], ['Impacto económico', 'impact'], ['Disposición de pago', 'wtp', 'W'], ['Design partner', '', 'dp'], ['Piloto', '', 'pilot']];
@@ -39,16 +39,16 @@ const IDOC = [['date', 'Fecha'], ['duration', 'Duración (minutos)'], ['profile'
 let IV = [], cur = null, ivPend = {}, ivT, ivQ = Promise.resolve(), ivTick;
 const ivOf = id => IV.filter(i => i.lead == id);
 const ivPending = l => ivOf(l.id).some(i => !i.data.reviewed) || (l.status == 'Entrevistado' && !ivOf(l.id).length);
-// Para el tablero: si el lead no tiene resumen propio, usa el de su última entrevista.
+// For the board: if the lead has no summary of its own, use the one from its latest interview.
 const ivText = l => { const d = ivOf(l.id).at(-1)?.data; return d ? { ...l, summary: l.summary || d.summary || '', pains: l.pains || [d.pain1, d.pain2].filter(Boolean).join('; '), transcript: l.transcript || d.transcript || '' } : l; };
 const ivLoad = () => fetch('/api/interviews').then(r => r.ok && r.json().then(d => { IV = d.rows; if (S.leads.length) view(); })).catch(() => {});
 const ivSection = l => `<div class="f"><label>Entrevistas</label>${ivOf(l.id).map((i, n) => `<button type="button" class="li" data-iv="${i.uid}"><span>Entrevista ${n + 1} · ${esc(i.data.date || 'sin fecha')}</span><span class="tag ${i.data.reviewed ? 'dir' : ''}">${i.data.reviewed ? 'Revisada' : 'Borrador'}</span></button>`).join('')}<button type="button" class="btn s g" data-ivnew="${l.id}">+ Nueva entrevista</button>${inCrm(l, 'Design partners') ? `<button type="button" class="btn s" data-ivpilot="${l.id}">Preparar piloto</button>` : ''}</div>`;
 
-// Guion para consultar antes o durante la llamada, sin abrir un lead.
+// Script to consult before or during the call, without opening a lead.
 const ivGuide = () => { const list = (t, L) => `<section class="box" style="max-width:760px;margin:14px auto;font-size:16px"><h2>${t}</h2><ol>${L.map(q => `<li style="margin:10px 0">${q}</li>`).join('')}</ol></section>`; return list('Preguntas base · 15 minutos (máximo 20)', IQ) + list('De seguimiento · solo si vienen al caso', IF); };
 
-// ---- Modo Piloto: reglas locales de pilot.js; notas y transcripción van a los mismos campos que «En vivo» y «Documentación». ----
-// Una sola entrada de transcripción con dos fuentes. La manual funciona; la local no está conectada (ver ivLocal.why).
+// ---- Pilot Mode: local rules from pilot.js; notes and transcript go to the same fields as "Live" and "Documentation". ----
+// A single transcript entry with two sources. Manual works; local is not connected (see ivLocal.why).
 const ivLocal = { available: false, why: 'La transcripción automática en vivo no está conectada: pega o escribe lo que dicen en el panel. Para conectar una fuente haría falta que publique segmentos (por ejemplo una carpeta o un puerto local documentado).' };
 const ivList = (k, id) => [...new Set([...(cur.data[k] || '').split(','), id])].filter(Boolean).join(',');
 function ivFeed(text, source, kind) {
@@ -57,7 +57,7 @@ function ivFeed(text, source, kind) {
   if (all.length > (k == 'transcript' ? 300000 : 5000)) return toast(k == 'notes' ? 'Las notas están llenas (5.000). Pega como transcripción' : 'Transcripción demasiado larga');
   ivSet(k, all); if (source == 'local') ivSet('pilot.src', ivList('pilot.src', 'local')); ivSave();
 }
-// Bloque de nivel: se repinta solo (sin tocar lo que escribes) cada vez que cambia un campo de Piloto.
+// Level block: repaints by itself (without touching what you type) every time a Pilot field changes.
 function ivLevel() {
   const P = Pilot, d = cur.data, a = P.analyze(d), lvl = d['pp.level'] || 'explorando', sug = P.level(d, a), need = P.blockers(d), conf = a.S.confirm[0];
   const chk = (k, t, dis) => `<label style="display:block;margin:6px 0"><input type="checkbox" data-i="${k}" ${d[k] ? 'checked' : ''} ${dis ? 'disabled' : ''}> ${t}</label>`;
@@ -68,7 +68,7 @@ function ivPilot(l) {
   const box = (t, h, st = '') => `<section class="box" style="${st}"><h2>${t}</h2>${h}</section>`, chk = (k, t) => `<label style="display:block;margin:6px 0"><input type="checkbox" data-i="${k}" ${d[k] ? 'checked' : ''}> ${t}</label>`;
   const cite = x => `<div class="mu">«${esc(x.quote)}»${x.cut ? '…' : ''} · ${x.kind} ${x.ref}</div>`;
   const pick = `<select data-ppick style="border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff"><option value="">Elegir otra…</option>${Object.keys(P.BANK).filter(k => k != id && !a.asked.has(k)).map(k => `<option value="${k}">${esc(P.BANK[k].es)}</option>`).join('')}</select>`;
-  // Cabina: la siguiente pregunta, grande y siempre a la vista.
+  // Cockpit: the next question, large and always in view.
   const ask = id == 'close' ? `<p style="font-size:18px;margin:0 0 10px">En lo dicho no hay evidencia de un dolor relevante.</p><button class="btn" data-pclose>Cerrar como «No se identificó un problema relevante»</button> ${pick}`
     : id ? `<textarea data-i="pq.${id}" rows="2" maxlength="500" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:600 21px/1.3 'Inter Tight',sans-serif;letter-spacing:-.01em;resize:vertical">${esc(q.text)}</textarea><div class="mu" style="margin:6px 0 10px">Por qué: ${esc(q.why)}</div><div class="row" style="align-items:center"><button class="btn" data-pask="${id}">Ya la hice</button><button class="btn g" data-pskip="${id}">Ignorar</button>${pick}${chk('pilot.lang', 'Sugerir en inglés')}</div>`
     : '<p style="font-size:18px;margin:0">Listo. Escribe o pega lo que te digan y aquí aparece la siguiente pregunta.</p>';
@@ -89,7 +89,7 @@ function ivPilot(l) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ivpilot],[data-pfeed],[data-pask],[data-pskip],[data-pclose],[data-plevel],[data-puse]'); if (!b) return;
   e.stopImmediatePropagation(); const a = b.dataset, again = () => ivDraw('pilot');
-  if ('ivpilot' in a) { ivOpen(get(a.ivpilot)); return again(); } // reutiliza la entrevista pendiente; no marca a nadie como Entrevistado
+  if ('ivpilot' in a) { ivOpen(get(a.ivpilot)); return again(); } // reuses the pending interview; it does not mark anyone as Interviewed
   if ('pfeed' in a) { const kind = document.getElementById('pkind').value, src = document.getElementById('psrc').value;
     if (kind == 'transcript' && !cur.data['pilot.consent']) return toast('Marca primero el permiso del prospecto');
     if (src == 'local' && !ivLocal.available) return toast('La transcripción automática no está conectada'); ivFeed(document.getElementById('pfeed').value, src, kind); return again(); }
@@ -104,13 +104,13 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.target.id == 'pfeed' && e.key == 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); document.querySelector('[data-pfeed]').click(); } });
 document.addEventListener('change', e => { const t = e.target, k = t.dataset?.i; if (document.getElementById('iv')?.dataset.mode != 'pilot') return;
   if (t.dataset?.ppick !== undefined) { ivSet('pilot.pick', t.value); ivDraw('pilot'); } else if (['pilot.lang', 'pilot.consent'].includes(k)) ivDraw('pilot'); });
-// Si cambia algo de lo que exige «acordado», baja a «propuesto»: nunca queda acordado sin sus requisitos.
-document.addEventListener('input', () => setTimeout(() => { // después del guardado normal del campo
+// If something "agreed" requires changes, it drops to "proposed": it is never agreed without its requirements.
+document.addEventListener('input', () => setTimeout(() => { // after the field's normal save
   if (cur?.data['pp.level'] == 'acordado' && Pilot.blockers(cur.data).length) { ivSet('pp.level', 'propuesto'); toast('Ya no cumple lo necesario: vuelve a «Piloto propuesto»'); }
   const box = document.getElementById('plvl'); if (box && document.getElementById('iv').dataset.mode == 'pilot') box.innerHTML = ivLevel();
 }));
 
-// Abre la entrevista pendiente del lead, o una nueva. No se guarda nada hasta que se escriba.
+// Opens the lead's pending interview, or a new one. Nothing is saved until something is typed.
 function ivOpen(l, uid, fresh) {
   const i = uid ? IV.find(x => x.uid == uid) : (!fresh && ivOf(l.id).find(x => !x.data.reviewed));
   cur = i || { uid: crypto.randomUUID(), lead: l.id, data: { date: new Date().toLocaleDateString('en-CA') } };
@@ -158,7 +158,7 @@ function ivSet(k, v) {
   const st = document.getElementById('ivsaved'); if (st) st.textContent = 'Sin guardar…';
   clearTimeout(ivT); ivT = setTimeout(ivSave, 700);
 }
-// Guarda solo lo cambiado, en orden. Si falla, conserva el texto y reintenta.
+// Saves only what changed, in order. If it fails, it keeps the text and retries.
 function ivSave() {
   clearTimeout(ivT);
   const c = cur;
@@ -208,7 +208,7 @@ document.addEventListener('click', e => {
 addEventListener('focus', () => { if (document.getElementById('iv')?.hidden !== false) ivLoad(); });
 addEventListener('beforeunload', e => { if (Object.keys(ivPend).length && IV.includes(cur)) e.preventDefault(); });
 
-// Análisis: solo entrevistas revisadas. El interés general no cuenta como validación.
+// Analysis: reviewed interviews only. General interest does not count as validation.
 function ivStats(segment) {
   const all = IV.filter(i => !segment || i.data.segment == segment), R = all.filter(i => i.data.reviewed);
   const uniq = f => new Set(R.map(f).filter(Boolean)).size;
