@@ -1,0 +1,20 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}" }
+      - run: npm ci
+      - run: npm test
+      # La app arranca con el Postgres embebido y responde (sin pantalla de acceso real).
+      - run: |
+          printf 'CRM_PASSWORD=ci-password-123\nCRM_API_KEY=ci-key\n' > .env
+          PORT=3999 node bin/server.js & sleep 8
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3999/)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3999/api/leads -H 'Authorization: Bearer ci-key' -H 'content-type: application/json' -d '{"name":"CI"}')" = 201

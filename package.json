@@ -1,0 +1,16 @@
+{
+  "name": "early-stage-founder-crm",
+  "version": "0.1.0",
+  "description": "A self-hosted CRM for early-stage founders: contacts, customer discovery interviews, pipeline, fundraising, accelerators and more. Runs locally with no external services.",
+  "license": "MIT",
+  "private": false,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node bin/server.js",
+    "test": "node scripts/test-all.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "@neondatabase/serverless": "^1.2.2"
+  }
+}
