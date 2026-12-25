@@ -16,7 +16,7 @@ Contactos y embudos · Entrevistas de descubrimiento (guion, rúbrica 0-3 que co
 Necesitas **Node.js 20 o superior**.
 
 ```bash
-git clone https://github.com/<tu-usuario>/early-stage-founder-crm.git
+git clone https://github.com/juanesuarezr/early-stage-founder-crm.git
 cd early-stage-founder-crm
 npm install
 npm start

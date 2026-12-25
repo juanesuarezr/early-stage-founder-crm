@@ -30,7 +30,7 @@ A free, self-hosted CRM built for **early-stage founders**: the messy first year
 You need **Node.js 20 or newer**.
 
 ```bash
-git clone https://github.com/<you>/early-stage-founder-crm.git
+git clone https://github.com/juanesuarezr/early-stage-founder-crm.git
 cd early-stage-founder-crm
 npm install
 npm start
