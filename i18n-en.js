@@ -683,5 +683,19 @@ window.I18N_EN = {
 "cambiar estado, notas, brief y seguimientos de contactos; crear contactos y reuniones; guardar notas de entrevistas. Nunca borrar.": ": change status, notes, briefs and follow-ups of contacts; create contacts and meetings; save interview notes. Never delete.",
 "Autorizar": "Authorize",
 "Puedes revocar el acceso cambiando la contraseña del CRM.": "You can revoke access by changing the CRM password.",
-"Conectar asistente · Early Stage Founder CRM": "Connect assistant · Early Stage Founder CRM"
+"Conectar asistente · Early Stage Founder CRM": "Connect assistant · Early Stage Founder CRM",
+"Tu acceso": "Your access",
+"Acceso completo a este CRM.": "Full access to this CRM.",
+"Solo ver y actualizar. No puede exportar ni borrar.": "View and update only. It cannot export or delete.",
+"Sesión activa": "Signed in",
+"La exportación incluye contactos, entrevistas y todos los módulos. No incluye contraseñas ni llaves.": "The export includes contacts, interviews and all modules. It does not include passwords or keys.",
+"Ninguno conectado todavía.": "None connected yet.",
+"Tu IA (Claude, ChatGPT, copiloto)": "Your AI (Claude, ChatGPT, copilot)",
+"Conecta la IA que ya usas para consultar y actualizar tu CRM.": "Connect the AI you already use to query and update your CRM.",
+"Configurar": "Configure",
+"El CRM no escribe en tu calendario.": "The CRM does not write to your calendar.",
+"Tres formas de conectarla": "Three ways to connect it",
+"Tú decides cuánto puede hacer: solo leer, o también editar (nunca borra).": "You decide how much it can do: read only, or also edit (it never deletes).",
+"Conectar un calendario": "Connect a calendar",
+"Solo lectura: el CRM nunca escribe en tus calendarios. Pegas un enlace secreto que tu calendario te da; se guarda en el servidor y no se vuelve a mostrar.": "Read-only: the CRM never writes to your calendars. You paste a secret link your calendar gives you; it is stored on the server and never shown again."
 };
